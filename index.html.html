@@ -1790,9 +1790,17 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
         <i class="fa-solid fa-clipboard-check"></i>
         <span class="tab-label">Protocolo de Entrega</span>
       </button>
-      <button class="tab-btn" onclick="showTab('presenca')" id="tab-presenca" style="margin-bottom:4px">
+      <button class="tab-btn" onclick="showTab('atestadorh')" id="tab-atestadorh">
+        <i class="fa-solid fa-envelope-circle-check"></i>
+        <span class="tab-label">Enviar Atestado ao RH</span>
+      </button>
+      <button class="tab-btn" onclick="showTab('presenca')" id="tab-presenca">
         <i class="fa-solid fa-clipboard-user"></i>
         <span class="tab-label">Lista de Presença</span>
+      </button>
+      <button class="tab-btn" onclick="showTab('ouvidoria')" id="tab-ouvidoria" style="margin-bottom:4px">
+        <i class="fa-solid fa-comments"></i>
+        <span class="tab-label">Ouvidoria Anônima</span>
       </button>
 
       <!-- ===== Relatórios ===== -->
@@ -1804,6 +1812,20 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
       <button class="tab-btn" onclick="showTab('mapaausencias')" id="tab-mapaausencias" style="margin-bottom:4px">
         <i class="fa-solid fa-fire"></i>
         <span class="tab-label">Mapa de Ausências</span>
+      </button>
+
+      <!-- ===== Inteligência ===== -->
+      <div class="sidebar-section-label">Inteligência</div>
+      <button class="tab-btn" onclick="showTab('iagestao')" id="tab-iagestao" style="margin-bottom:4px">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <span class="tab-label">Central de IA</span>
+      </button>
+
+      <!-- ===== Sistemas Parceiros ===== -->
+      <div class="sidebar-section-label">Sistemas Parceiros</div>
+      <button class="tab-btn" onclick="showTab('sistemas')" id="tab-sistemas" style="margin-bottom:4px">
+        <i class="fa-solid fa-link"></i>
+        <span class="tab-label">Acesso aos Sistemas</span>
       </button>
 
       <!-- ===== Administração ===== -->
@@ -2613,6 +2635,31 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
       <div id="lista-programacoes"><div class="empty"><div class="icon">📅</div><p>Nenhuma programação cadastrada.</p></div></div>
     </div>
   </div>
+
+  <!-- Auditoria de conflitos (somente efetivos) -->
+  <div class="card" style="margin-top:16px" id="fc-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h3 style="margin:0"><span class="icon">🔍</span> Auditoria de Conflitos por Unidade</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="fc-setor" onchange="renderAuditoriaConflitosFerias()" style="padding:4px 8px;font-size:.72rem;background:var(--card);border:1px solid var(--border-mid);border-radius:6px;color:var(--text)"><option value="">Todas as unidades</option></select>
+        <select id="fc-tipo" onchange="renderAuditoriaConflitosFerias()" style="padding:4px 8px;font-size:.72rem;background:var(--card);border:1px solid var(--border-mid);border-radius:6px;color:var(--text)">
+          <option value="">Mesma data e mesmo mês</option>
+          <option value="data">Só mesma data</option>
+          <option value="mes">Só mesmo mês</option>
+        </select>
+        <select id="fc-escopo" onchange="renderAuditoriaConflitosFerias()" style="padding:4px 8px;font-size:.72rem;background:var(--card);border:1px solid var(--border-mid);border-radius:6px;color:var(--text)">
+          <option value="futuro">Em curso e futuras</option>
+          <option value="ano">Deste ano em diante</option>
+          <option value="tudo">Todo o histórico</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="renderAuditoriaConflitosFerias()" title="Recalcular">🔄</button>
+        <button class="btn btn-ghost btn-sm" onclick="imprimirAuditoriaConflitosFerias()" title="Imprimir relatório de conflitos">🖨️ Imprimir</button>
+      </div>
+    </div>
+    <p style="font-size:.78rem;color:var(--muted);margin:0 0 10px">Compara apenas <strong>servidores efetivos</strong> (a programação de férias não inclui contratados). Aponta, em cada unidade, dois servidores da <strong>mesma categoria (cargo)</strong> com férias na <strong>mesma data</strong> (períodos sobrepostos) ou no <strong>mesmo mês</strong>.</p>
+    <div id="fc-resumo" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+    <div id="fc-resultado"></div>
+  </div>
 </div>
 
 <!-- ======================= ABA CALENDÁRIO ======================= -->
@@ -2903,6 +2950,7 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
     <select id="ma-filtro-tipo" onchange="renderMapaAusencias()">
       <option value="">Férias & Folgas</option>
       <option value="ferias">🌴 Só Férias</option>
+      <option value="ferias-aut">✅ Só Férias Autorizadas</option>
       <option value="folga">🏖️ Só Folgas</option>
     </select>
     <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);font-weight:600">
@@ -3060,6 +3108,7 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px">
     <div class="section-title" style="margin:0">📜 Histórico de Autorizações Emitidas</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" onclick="sincronizarAutorizacoesComProgramacao()" title="Reflete as autorizações já emitidas na programação de férias e no mapa de ausências">🔗 Sincronizar com a programação</button>
       <button class="btn btn-primary btn-sm" onclick="abrirModalAutorizacao()">📄 Nova Autorização</button>
     </div>
   </div>
@@ -3436,20 +3485,242 @@ Coordenação de RH
   </div>
 </div>
 
+<!-- ======================= ABA ANÁLISE COM IA ======================= -->
+<style>
+#panel-iagestao .ia-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;max-width:1100px}
+#panel-iagestao .ia-card{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font:inherit;transition:border-color .15s,transform .15s}
+#panel-iagestao .ia-card:hover{border-color:var(--primary);transform:translateY(-1px)}
+#panel-iagestao .ia-card.ativa{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset}
+#panel-iagestao .ia-card-ico{font-size:1.4rem;line-height:1.2}
+#panel-iagestao .ia-card-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+#panel-iagestao .ia-card-txt strong{font-size:.9rem}
+#panel-iagestao .ia-card-txt small{font-size:.74rem;opacity:.7;line-height:1.3}
+#panel-iagestao .ia-form-tit{font-weight:800;font-size:1rem;margin-bottom:12px}
+#panel-iagestao .ia-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+#panel-iagestao .ia-campos .ia-largo{grid-column:1/-1}
+#panel-iagestao .ia-msg{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:12px;background:var(--card);line-height:1.55;font-size:.9rem}
+#panel-iagestao .ia-perg{background:var(--surface);font-weight:700}
+#panel-iagestao .ia-tit{margin:16px 0 6px;font-size:1rem;color:var(--primary)}
+#panel-iagestao .ia-resp .ia-tit:first-child{margin-top:0}
+#panel-iagestao .ia-resp p{margin:6px 0}
+#panel-iagestao .ia-resp ul{margin:6px 0 6px 20px;padding:0}
+#panel-iagestao .ia-resp li{margin:4px 0}
+#panel-iagestao .ia-nome{font-weight:700;border-bottom:1px dotted var(--primary)}
+#panel-iagestao .ia-pre{white-space:pre-wrap;font:inherit;margin:0}
+#panel-iagestao .ia-aviso{display:none;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;max-width:1100px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--primary);border-radius:12px;font-size:.85rem}
+</style>
+<div class="tab-panel" id="panel-iagestao">
+  <div class="section-title">🤖 Central de IA — Auditoria, Planejamento e Documentos</div>
+  <p style="margin:0 0 12px;font-size:.85rem;opacity:.8;max-width:1100px">Escolha uma ferramenta. A IA recebe só os números do sistema, com códigos no lugar dos nomes; os nomes são colocados de volta aqui na sua tela.</p>
+  <div id="ia-aviso-semanal" class="ia-aviso"></div>
+  <div id="ia-ferramentas" class="ia-grid"></div>
+  <div id="ia-form" class="card" style="display:none;padding:18px;margin-top:14px;max-width:1100px"></div>
+  <div id="ia-resultado" style="max-width:1100px"></div>
+  <div id="ia-pergunta-box" class="card" style="display:none;padding:16px;margin-top:14px;max-width:1100px">
+    <label style="display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.07em">Continue a conversa sobre estes dados</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="text" id="ia-pergunta" maxlength="500" placeholder="Ex.: detalhe o segundo item; e se eu adiar para março?" style="flex:1;min-width:240px" onkeydown="if(event.key==='Enter'){event.preventDefault();iaPerguntar()}">
+      <button class="btn btn-primary" id="ia-btn-perguntar" onclick="iaPerguntar()">Perguntar</button>
+    </div>
+  </div>
+  <details style="max-width:1100px;margin-top:14px;font-size:.8rem">
+    <summary style="cursor:pointer;opacity:.75">Ver exatamente o que foi enviado para a IA</summary>
+    <pre id="ia-dados" style="white-space:pre-wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;margin-top:8px;font-size:.75rem"></pre>
+  </details>
+  <p style="max-width:1100px;font-size:.75rem;opacity:.6;margin-top:10px">As conclusões são sugestões geradas por inteligência artificial a partir dos números lançados no sistema. Confira antes de tomar decisões; lançamentos incompletos geram análise incompleta.</p>
+</div>
+
+<!-- ======================= ABA ENVIAR ATESTADO AO RH ======================= -->
+<div class="tab-panel" id="panel-ouvidoria">
+  <div class="section-title">🗳️ Ouvidoria Anônima</div>
+
+  <div class="card" style="padding:16px 18px;margin-bottom:12px">
+    <p style="margin:0 0 12px;font-size:.85rem;opacity:.85">
+      Sugestões, reclamações e denúncias enviadas pelo QR Code afixado nas unidades.
+      <strong>Nada identifica quem escreveu</strong>: o formulário não pede nome, telefone, e-mail nem login,
+      e o sistema não guarda IP, aparelho ou localização. A unidade de saúde é a única informação de contexto exigida.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="ouv-cartaz-unidade" class="doc-ctl" style="flex:1;min-width:220px;max-width:340px"></select>
+      <button class="btn btn-primary btn-sm" onclick="ouvCartazPdf()">🖨️ Gerar cartaz com QR Code</button>
+      <button class="btn btn-ghost btn-sm" onclick="ouvAbrirFormulario()">👁️ Ver o formulário</button>
+      <button class="btn btn-ghost btn-sm" onclick="ouvCopiarLinkFormulario()">🔗 Copiar o link</button>
+      <button class="btn btn-ghost btn-sm" onclick="ouvSincronizarUnidades()" title="Envia os setores/unidades cadastrados para a lista do formulário público">🔄 Atualizar unidades do formulário</button>
+    </div>
+  </div>
+
+  <div class="card" id="ouv-chave-box" style="padding:16px 18px;margin-bottom:12px;display:none">
+    <div class="field"><label>🔑 Chave de acesso da ouvidoria</label>
+      <input type="password" id="ouv-chave" autocomplete="off" placeholder="A mesma chave de envio dos ofícios">
+    </div>
+    <div style="font-size:.72rem;color:var(--muted);margin:6px 0 10px">
+      Protege as manifestações: só quem tem a chave consegue ler. Fica salva neste aparelho.
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="ouvSalvarChave()">Entrar</button>
+  </div>
+
+  <div id="ouv-resumo" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+
+  <div class="card" style="padding:14px 18px;margin-bottom:12px">
+    <div class="form-row cols-3">
+      <div class="field"><label>Unidade</label><select id="ouv-f-unidade" onchange="ouvCarregar()"></select></div>
+      <div class="field"><label>Tipo</label>
+        <select id="ouv-f-tipo" onchange="ouvCarregar()">
+          <option value="">Todos os tipos</option>
+          <option value="sugestao">💡 Sugestão</option>
+          <option value="reclamacao">⚠️ Reclamação</option>
+          <option value="denuncia">🚨 Denúncia</option>
+        </select>
+      </div>
+      <div class="field"><label>Situação</label>
+        <select id="ouv-f-situacao" onchange="ouvCarregar()">
+          <option value="">Todas as situações</option>
+          <option value="nova">Recebida, aguardando análise</option>
+          <option value="em_analise">Em análise</option>
+          <option value="providencia">Providência em andamento</option>
+          <option value="concluida">Concluída</option>
+          <option value="arquivada">Arquivada</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row cols-3" style="margin-top:4px">
+      <div class="field"><label>De</label><input type="date" id="ouv-f-de" onchange="ouvCarregar()"></div>
+      <div class="field"><label>Até</label><input type="date" id="ouv-f-ate" onchange="ouvCarregar()"></div>
+      <div class="field"><label>Buscar no texto</label><input type="text" id="ouv-f-busca" oninput="ouvRenderLista()" placeholder="palavra, protocolo..."></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-primary btn-sm" onclick="ouvCarregar()">🔄 Atualizar</button>
+      <button class="btn btn-ghost btn-sm" onclick="ouvLimparFiltros()">Limpar filtros</button>
+      <button class="btn btn-ghost btn-sm" onclick="ouvRelatorio()">📄 Relatório por unidade</button>
+    </div>
+  </div>
+
+  <div id="ouv-lista"></div>
+</div>
+
+<div class="tab-panel" id="panel-atestadorh">
+  <div class="section-title">📧 Enviar Atestado ao RH</div>
+  <div class="card" style="padding:12px 18px;max-width:760px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px;font-size:.84rem"><strong>📱 App Atlas Atestados</strong><br><span style="opacity:.75">Fotografe o atestado no celular (estilo scanner), converta em PDF e envie. Fica registrado aqui no histórico.</span></div>
+    <a class="btn btn-primary btn-sm" href="https://github.com/rhmwmdjg-wq/ferias-e-folgas-/releases/latest/download/AtlasAtestados.apk" target="_blank" rel="noopener">⬇️ Baixar para Android</a>
+    <a class="btn btn-ghost btn-sm" href="app-atestado.html" target="_blank" rel="noopener">Abrir versão web</a>
+  </div>
+  <div class="card" style="padding:18px;max-width:760px">
+    <p style="margin:0 0 14px;font-size:.85rem;opacity:.8">Selecione o servidor, informe a duração (dias inteiros ou meio período) e anexe o PDF. O atestado é enviado por e-mail ao RH da Prefeitura, pelo e-mail da Coordenação de Atenção Primária. O arquivo não fica guardado no sistema.</p>
+    <div class="form-row cols-2">
+      <div class="field"><label>Servidor *</label><select id="ar-servidor" onchange="arAtualizarPrevia()"></select></div>
+      <div class="field"><label>Duração do atestado *</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="ar-duracao" onchange="arMudarDuracao()" style="flex:1;min-width:160px">
+            <option value="dias">Dia(s) inteiro(s)</option>
+            <option value="manha">Meio período — manhã</option>
+            <option value="tarde">Meio período — tarde</option>
+          </select>
+          <span id="ar-dias-campo" style="flex:0 0 110px"><input type="number" id="ar-dias" min="1" max="365" step="1" placeholder="Nº de dias" oninput="arAtualizarPrevia()" style="width:100%"></span>
+        </div>
+      </div>
+    </div>
+    <div id="ar-srv-info" style="display:none;margin-top:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px"></div>
+    <div id="ar-pericia" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px;font-size:.82rem"></div>
+    <div class="form-row cols-2" style="margin-top:12px">
+      <div class="field"><label>Tratamento no texto</label>
+        <select id="ar-genero" onchange="arAtualizarPrevia()">
+          <option value="">do(a) servidor(a)</option>
+          <option value="f">da servidora</option>
+          <option value="m">do servidor</option>
+        </select>
+      </div>
+      <div class="field"><label>Atestado (PDF ou foto) * <small style="opacity:.7">(até 8 MB)</small></label>
+        <input type="file" id="ar-pdf" accept="application/pdf,.pdf,image/*" multiple onchange="arArquivoSelecionado()">
+        <div style="font-size:.7rem;color:var(--muted);margin-top:4px">Pode escolher várias fotos (ex.: frente e verso): o sistema junta tudo em um só PDF antes de enviar.</div>
+        <div id="ar-pdf-info" style="font-size:.8rem;margin-top:6px"></div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>Observação <small style="opacity:.7">(opcional — entra no corpo do e-mail)</small></label>
+      <textarea id="ar-obs" maxlength="1000" placeholder="Ex.: afastamento a partir de 12/11." style="min-height:54px" oninput="arAtualizarPrevia()"></textarea>
+    </div>
+    <div id="ar-previa" style="display:none;margin-top:12px">
+      <label style="display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.07em">Texto do e-mail</label>
+      <pre id="ar-previa-texto" style="white-space:pre-wrap;font:inherit;font-size:.85rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;margin:0"></pre>
+      <div id="ar-remetente-aviso" style="display:none;font-size:.78rem;color:var(--warning, #f59e0b);margin-top:6px"></div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn btn-primary" id="ar-btn-enviar" onclick="enviarAtestadoRH()">📧 Enviar ao RH</button>
+    </div>
+  </div>
+  <div id="ar-pergunta-whats" class="card" style="display:none;padding:16px;margin-top:16px;max-width:760px;border:1px solid var(--success, #22c55e)"></div>
+  <div class="card" style="padding:16px;margin-top:16px;max-width:760px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <h3 style="margin:0">Histórico de atestados enviados <small id="ar-hist-total" style="font-weight:400;opacity:.6;font-size:.75rem"></small></h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="arCarregarHistorico()">🔄 Atualizar</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <input type="text" id="ar-hist-busca" placeholder="Buscar servidor..." oninput="arRenderHistorico()" style="flex:1;min-width:180px">
+      <input type="month" id="ar-hist-mes" onchange="arRenderHistorico()" title="Filtrar por mês do envio">
+    </div>
+    <div id="ar-historico"></div>
+  </div>
+  <div class="card" style="padding:16px;margin-top:16px;max-width:760px">
+    <h3 style="margin:0 0 6px">WhatsApp do RH da Secretaria de Saúde</h3>
+    <div style="font-size:.8rem;opacity:.75;margin-bottom:10px">Número que recebe o comprovante depois do envio do e-mail. Fica salvo para os próximos envios.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="tel" id="ar-whats-rh" placeholder="DDD + número, ex.: 38 99999-9999" style="flex:1;min-width:220px">
+      <button type="button" class="btn btn-ghost" onclick="arSalvarWhatsRH()">Salvar número</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= ABA SISTEMAS PARCEIROS ======================= -->
+<style>
+#panel-sistemas .sp-topo{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+#panel-sistemas .sp-busca{flex:1;min-width:220px;padding:10px 14px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:.9rem}
+#panel-sistemas .sp-grupo-titulo{font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--primary);margin:18px 0 10px}
+#panel-sistemas .sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+#panel-sistemas .sp-card{display:flex;align-items:center;gap:14px;text-align:left;padding:16px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s;font:inherit}
+#panel-sistemas .sp-card:hover{transform:translateY(-2px);border-color:var(--sp-cor);box-shadow:0 6px 22px -8px var(--sp-cor)}
+#panel-sistemas .sp-icone{flex:0 0 46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#fff;background:var(--sp-cor)}
+#panel-sistemas .sp-textos{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+#panel-sistemas .sp-nome{font-weight:800;font-size:.95rem}
+#panel-sistemas .sp-desc{font-size:.75rem;opacity:.7;line-height:1.3}
+#panel-sistemas .sp-seta{opacity:.45;font-size:.85rem}
+#panel-sistemas .sp-card:hover .sp-seta{opacity:1;color:var(--sp-cor)}
+#panel-sistemas .sp-vazio{padding:30px;text-align:center;opacity:.6}
+</style>
+<div class="tab-panel" id="panel-sistemas">
+  <div class="section-title">🔗 Sistemas Parceiros</div>
+  <div class="sp-topo">
+    <input type="text" id="busca-sistema" class="sp-busca" placeholder="Buscar sistema..." oninput="renderSistemasParceiros()">
+  </div>
+  <div id="sistemas-grid"></div>
+</div>
+
 <!-- ======================= ABA GERADOR DE OFÍCIOS ======================= -->
 <div class="tab-panel" id="panel-oficios">
   <div class="section-title">📜 Gerador de Ofícios Oficiais</div>
 
+  <div id="ofi-aviso-sql" style="display:none; margin-bottom:14px; border:1px solid var(--warning, #f59e0b); border-radius:var(--r-sm); padding:10px 12px; font-size:.78rem; background:var(--surface);">
+    ⚠️ Falta um passo para a nuvem guardar situação, prazos, anexos, envios e assinaturas dos ofícios: execute o script <strong>sql_oficios_v2.sql</strong> no SQL Editor do Supabase. Até lá, essas informações ficam salvas só neste aparelho.
+  </div>
+
   <div class="ev-grid" style="grid-template-columns: 1fr 1.1fr;">
     <!-- Form Card -->
     <div class="ev-card" id="card-form-oficio">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:8px; flex-wrap:wrap;">
         <h3 style="margin:0;">✍️ <span id="ofi-form-title">Novo Ofício Oficial</span></h3>
         <button class="btn btn-ghost btn-sm" onclick="carregarNovoOficio()">➕ Novo Ofício</button>
       </div>
-      
+
       <input type="hidden" id="ofi-id">
       <input type="hidden" id="ofi-ano">
+
+      <div class="field" style="margin-bottom:12px;">
+        <label>Modelo</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <select id="ofi-modelo-select" style="flex:1; min-width:180px;" onchange="ofiAplicarModelo(this.value)"></select>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="ofiSalvarComoModelo()" title="Guardar o assunto e o texto atuais como um modelo seu">💾 Salvar como modelo</button>
+          <button type="button" class="btn btn-danger btn-sm" id="ofi-modelo-excluir" style="display:none" onclick="ofiExcluirModelo()" title="Excluir este modelo">🗑️</button>
+        </div>
+      </div>
 
       <div class="form-row cols-3">
         <div class="field" style="max-width:110px;">
@@ -3462,17 +3733,18 @@ Coordenação de RH
         </div>
         <div class="field">
           <label>Cidade e Data por Extenso</label>
-          <input id="ofi-cidade-data" placeholder="ITACARAMBI - MG, 06 de Outubro de 2026" oninput="atualizarPreviewOficio()">
+          <input id="ofi-cidade-data" placeholder="ITACARAMBI - MG, 06 de outubro de 2026" oninput="atualizarPreviewOficio()">
         </div>
       </div>
+      <div id="ofi-avisos" style="display:none; margin:8px 0 4px; font-size:.74rem; color:var(--warning, #f59e0b); line-height:1.5;"></div>
 
-      <div class="field" style="margin-bottom:10px;">
+      <div class="field" style="margin:10px 0;">
         <label>Destinatário(s) do Ofício</label>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <select id="ofi-dest-select" style="flex:1; min-width:200px;"></select>
           <button type="button" class="btn btn-primary btn-sm" onclick="adicionarDestinatarioOficio()">➕ Adicionar</button>
         </div>
-        <div style="font-size:0.7rem; color:var(--muted); margin-top:4px;">Selecione destinatários cadastrados para preencher automaticamente. Você pode adicionar vários ao mesmo ofício.</div>
+        <div style="font-size:0.7rem; color:var(--muted); margin-top:4px;">A forma de tratamento (“À Senhora”, “A Sua Excelência o Senhor”…) vem do cadastro e pode ser ajustada em cada ofício.</div>
       </div>
 
       <div id="ofi-dest-selecionados" style="margin-bottom:14px;"></div>
@@ -3482,9 +3754,39 @@ Coordenação de RH
         <input id="ofi-assunto" placeholder="Ex: Solicitação de Manutenção de Veículo" oninput="atualizarPreviewOficio()">
       </div>
 
-      <div class="field" style="margin-bottom:14px">
+      <div class="field" style="margin-bottom:8px">
         <label>Texto do Corpo do Ofício * (Separe parágrafos com Enter)</label>
-        <textarea id="ofi-texto" placeholder="Digite o conteúdo oficial do ofício..." style="min-height:160px; line-height:1.6;" oninput="atualizarPreviewOficio()"></textarea>
+        <textarea id="ofi-texto" placeholder="Comece pelo vocativo (ex.: Senhora Secretária,) e escreva o conteúdo. O fecho “Atenciosamente,” é colocado automaticamente." style="min-height:180px; line-height:1.6;" oninput="atualizarPreviewOficio()"></textarea>
+      </div>
+      <div style="margin-bottom:14px;">
+        <button type="button" class="btn btn-ghost btn-sm so-logado" onclick="docIaAlternar('ofi')">✨ Redigir / revisar com IA</button>
+        <div id="ofi-ia-box" style="display:none; margin-top:8px; border:1px solid var(--border-mid); border-radius:var(--r-sm); padding:10px; background:var(--surface);">
+          <div class="field"><label>O que o ofício deve comunicar ou pedir?</label>
+            <textarea id="ofi-ia-pedido" style="min-height:64px" placeholder="Ex.: pedir à Secretária a compra de 2 balanças para a UBS Central, porque as atuais estão quebradas desde outubro; prazo até dia 30."></textarea></div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="docIaGerar('ofi','redigir')">✨ Redigir o texto</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="docIaGerar('ofi','revisar')">🪄 Revisar o texto que já escrevi</button>
+          </div>
+          <div id="ofi-ia-status" style="font-size:.74rem; margin-top:6px;"></div>
+          <div style="font-size:.68rem; color:var(--muted); margin-top:4px;">O pedido é enviado à IA (Google Gemini). Não inclua dados de pacientes nem informações sigilosas. Revise sempre o resultado.</div>
+        </div>
+      </div>
+
+      <div class="form-row cols-2" style="margin-bottom:14px;">
+        <div class="field">
+          <label>Anexos (um por linha)</label>
+          <textarea id="ofi-anexos" style="min-height:52px" placeholder="Ex: Planilha de quantitativos" oninput="atualizarPreviewOficio()"></textarea>
+        </div>
+        <div class="field">
+          <label>C/C — com cópia para (um por linha)</label>
+          <textarea id="ofi-cc" style="min-height:52px" placeholder="Ex: Setor de Compras" oninput="atualizarPreviewOficio()"></textarea>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:14px; max-width:240px;">
+        <label>Prazo para resposta (opcional)</label>
+        <input type="date" id="ofi-prazo">
+        <div style="font-size:0.68rem; color:var(--muted); margin-top:4px;">Controle interno: aparece no histórico e nas Pendências quando vencer.</div>
       </div>
 
       <div class="field" style="margin-bottom:14px;">
@@ -3505,10 +3807,14 @@ Coordenação de RH
         </div>
       </div>
 
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <button class="btn btn-primary" id="btn-salvar-oficio" onclick="salvarOficio()">💾 Salvar & Emitir Ofício</button>
-        <button class="btn btn-ghost" onclick="imprimirOficioAtual()">🖨️ Imprimir PDF</button>
         <button class="btn btn-ghost" onclick="carregarNovoOficio()">🧹 Limpar</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-ghost" onclick="docAcaoFormulario('ofi','baixar')">📄 Baixar PDF</button>
+        <button class="btn btn-ghost" onclick="imprimirOficioAtual()">🖨️ Abrir / Imprimir</button>
+        <button class="btn btn-success so-logado" onclick="docAcaoFormulario('ofi','enviar')">🖋️ Assinar e ✉️ Enviar</button>
       </div>
 
       <!-- Action box for generated link -->
@@ -3531,18 +3837,29 @@ Coordenação de RH
     </div>
   </div>
 
-  <!-- Cadastro de Destinatários e Emissores -->
+  <!-- Cadastro de Destinatários, Emissores e E-mails -->
   <div class="ev-card" style="margin-top:20px;">
-    <h3 style="margin-bottom:4px;">🗂️ Cadastro de Destinatários e Emissores</h3>
-    <p style="font-size:.78rem;color:var(--muted);margin-bottom:16px">Cadastre uma vez e reutilize. Ao selecionar no ofício, o Nome, Cargo e Órgão são preenchidos automaticamente.</p>
+    <h3 style="margin-bottom:4px;">🗂️ Cadastros: Destinatários, Emissores e E-mails</h3>
+    <p style="font-size:.78rem;color:var(--muted);margin-bottom:16px">Cadastre uma vez e reutilize. Ao selecionar no ofício, o tratamento, o nome, o cargo e o órgão são preenchidos automaticamente.</p>
 
-    <div class="ev-grid" style="grid-template-columns:1fr 1fr;gap:24px;">
+    <div class="ev-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;">
       <!-- Destinatários -->
       <div>
         <h4 style="margin-bottom:10px;">📌 Destinatários</h4>
+        <input type="hidden" id="dest-cad-id">
+        <div class="field" style="margin-bottom:8px;">
+          <label>Forma de tratamento</label>
+          <select id="dest-cad-tratamento">
+            <option value="">(sem forma de tratamento)</option>
+            <option value="sr">Ao Senhor</option>
+            <option value="sra">À Senhora</option>
+            <option value="exmo">A Sua Excelência o Senhor (autoridades)</option>
+            <option value="exma">A Sua Excelência a Senhora (autoridades)</option>
+          </select>
+        </div>
         <div class="field" style="margin-bottom:8px;">
           <label>Nome *</label>
-          <input id="dest-cad-nome" placeholder="Ex: À Sua Senhoria o Senhor João Silva">
+          <input id="dest-cad-nome" placeholder="Ex: João da Silva">
         </div>
         <div class="field" style="margin-bottom:8px;">
           <label>Cargo</label>
@@ -3550,9 +3867,10 @@ Coordenação de RH
         </div>
         <div class="field" style="margin-bottom:10px;">
           <label>Órgão / Secretaria / Empresa</label>
-          <input id="dest-cad-orgao" placeholder="Ex: Prefeitura Municipal de Luzilândia">
+          <input id="dest-cad-orgao" placeholder="Ex: Secretaria Municipal de Saúde">
         </div>
         <button class="btn btn-primary btn-sm" onclick="salvarCadastroDestinatario()">💾 Salvar Destinatário</button>
+        <button class="btn btn-ghost btn-sm" id="dest-cad-cancelar" style="display:none" onclick="cancelarEdicaoDestinatario()">Cancelar edição</button>
         <div id="lista-destinatarios-cadastro" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
       </div>
 
@@ -3570,17 +3888,36 @@ Coordenação de RH
         <button class="btn btn-primary btn-sm" onclick="salvarCadastroEmissor()">💾 Salvar Emissor</button>
         <div id="lista-emissores-cadastro" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
       </div>
+
+      <!-- E-mails -->
+      <div class="so-logado">
+        <h4 style="margin-bottom:10px;">📧 E-mails para envio de ofícios</h4>
+        <div class="field" style="margin-bottom:8px;">
+          <label>Nome / Setor *</label>
+          <input id="mail-cad-nome" placeholder="Ex: Setor de Compras">
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label>E-mail *</label>
+          <input id="mail-cad-email" type="email" placeholder="Ex: compras@itacarambi.mg.gov.br">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="salvarCadastroEmail()">💾 Salvar E-mail</button>
+        <div style="font-size:.68rem;color:var(--muted);margin-top:6px">Na hora de enviar, você marca um ou vários destes e-mails.</div>
+        <div id="lista-emails-cadastro" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
     </div>
   </div>
 
   <!-- Table History Card -->
   <div class="ev-card" style="margin-top:20px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
       <h3>📜 Histórico de Ofícios Emitidos</h3>
-      <div style="display:flex; gap:8px; flex:1; max-width:340px;">
-        <input type="text" id="ofi-busca" placeholder="🔍 Buscar por número, assunto, destinatário..." oninput="renderHistoricoOficios()" style="padding:6px 10px; font-size:0.78rem; width:100%;">
+      <div style="display:flex; gap:8px; flex:1; flex-wrap:wrap; justify-content:flex-end;">
+        <input type="text" id="ofi-busca" class="doc-ctl" placeholder="🔍 Buscar por número, assunto, destinatário, texto..." oninput="renderHistoricoOficios()" style="padding:6px 10px; font-size:0.78rem; flex:1; min-width:180px; max-width:340px;">
+        <select id="ofi-filtro-status" class="doc-ctl" onchange="renderHistoricoOficios()" style="padding:6px 8px; font-size:0.78rem; width:auto;"></select>
+        <select id="ofi-filtro-ano" class="doc-ctl" onchange="renderHistoricoOficios()" style="padding:6px 8px; font-size:0.78rem; width:auto;"></select>
       </div>
     </div>
+    <div id="ofi-lacunas" style="display:none; font-size:.74rem; color:var(--muted); margin-bottom:10px;"></div>
     <div id="lista-oficios">
       <div class="empty"><div class="icon">📜</div><p>Nenhum ofício cadastrado.</p></div>
     </div>
@@ -3591,10 +3928,14 @@ Coordenação de RH
 <div class="tab-panel" id="panel-notificacoes">
   <div class="section-title">⚠️ Notificação Administrativa</div>
 
+  <div id="ntf-aviso-sql" style="display:none; margin-bottom:14px; border:1px solid var(--warning, #f59e0b); border-radius:var(--r-sm); padding:10px 12px; font-size:.78rem; background:var(--surface);">
+    ⚠️ Falta um passo para a nuvem guardar tipo, prazo, situação e assinatura das notificações: execute o script <strong>sql_oficios_v2.sql</strong> no SQL Editor do Supabase. Até lá, essas informações ficam salvas só neste aparelho.
+  </div>
+
   <div class="ev-grid" style="grid-template-columns: 1fr 1.1fr;">
     <!-- Form Card -->
     <div class="ev-card" id="card-form-notificacao">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:8px; flex-wrap:wrap;">
         <h3 style="margin:0;">✍️ <span id="ntf-form-title">Nova Notificação Administrativa</span></h3>
         <button class="btn btn-ghost btn-sm" onclick="carregarNovaNotificacao()">➕ Nova Notificação</button>
       </div>
@@ -3609,34 +3950,82 @@ Coordenação de RH
         </div>
         <div class="field">
           <label>Código Formatado da Notificação</label>
-          <input id="ntf-codigo" placeholder="Notificação nº 001/2026 - SMS" oninput="atualizarPreviewNotificacao()">
+          <input id="ntf-codigo" placeholder="Notificação nº 001/2026 - APS" oninput="atualizarPreviewNotificacao()">
         </div>
         <div class="field">
           <label>Cidade e Data por Extenso</label>
-          <input id="ntf-cidade-data" placeholder="ITACARAMBI - MG, 06 de Outubro de 2026" oninput="atualizarPreviewNotificacao()">
+          <input id="ntf-cidade-data" placeholder="ITACARAMBI - MG, 06 de outubro de 2026" oninput="atualizarPreviewNotificacao()">
         </div>
       </div>
 
-      <div class="field" style="margin-bottom:10px;">
-        <label>Destinatário(s) da Notificação</label>
+      <div class="form-row cols-2" style="margin-top:10px;">
+        <div class="field">
+          <label>Tipo de notificação</label>
+          <select id="ntf-tipo" onchange="atualizarPreviewNotificacao()">
+            <option value="">(não informar)</option>
+            <option value="orientacao">Orientação</option>
+            <option value="ciencia">Ciência de fatos</option>
+            <option value="esclarecimentos">Pedido de esclarecimentos</option>
+            <option value="reiteracao">Reiteração</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Prazo para manifestação (dias úteis)</label>
+          <input type="number" id="ntf-prazo-dias" min="0" max="90" placeholder="Ex: 5" oninput="atualizarPreviewNotificacao()">
+        </div>
+      </div>
+
+      <div class="field" style="margin:10px 0;">
+        <label>Servidor notificado</label>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <select id="ntf-dest-select" style="flex:1; min-width:200px;"></select>
           <button type="button" class="btn btn-primary btn-sm" onclick="adicionarDestinatarioNotificacao()">➕ Adicionar</button>
         </div>
-        <div style="font-size:0.7rem; color:var(--muted); margin-top:4px;">Selecione destinatários cadastrados (os mesmos do Gerador de Ofícios).</div>
+        <div style="font-size:0.7rem; color:var(--muted); margin-top:4px;">A lista vem do cadastro de servidores: nome, matrícula, cargo e setor são preenchidos automaticamente.</div>
       </div>
 
-      <div id="ntf-dest-selecionados" style="margin-bottom:14px;"></div>
+      <div id="ntf-dest-selecionados" style="margin-bottom:8px;"></div>
+      <div id="ntf-avisos" style="display:none; margin-bottom:12px; font-size:.74rem; color:var(--warning, #f59e0b); line-height:1.5;"></div>
 
       <div class="field" style="margin-bottom:14px;">
         <label>Assunto / Ementa *</label>
-        <input id="ntf-assunto" placeholder="Ex: Notificação de ..." oninput="atualizarPreviewNotificacao()">
+        <input id="ntf-assunto" placeholder="Ex: Registro de visitas domiciliares no e-SUS" oninput="atualizarPreviewNotificacao()">
       </div>
 
-      <div class="field" style="margin-bottom:14px">
+      <div class="field" style="margin-bottom:8px">
         <label>Texto da Notificação * (Separe parágrafos com Enter)</label>
-        <textarea id="ntf-texto" placeholder="Digite o conteúdo oficial da notificação..." style="min-height:160px; line-height:1.6;" oninput="atualizarPreviewNotificacao()"></textarea>
+        <textarea id="ntf-texto" placeholder="Digite o conteúdo oficial da notificação..." style="min-height:180px; line-height:1.6;" oninput="atualizarPreviewNotificacao()"></textarea>
       </div>
+      <div style="margin-bottom:14px; display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="ntfInserirEstrutura()" title="Fatos, orientação, providência e prazo">🧱 Inserir estrutura sugerida</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="docIaAlternar('ntf')">✨ Redigir / revisar com IA</button>
+      </div>
+      <div id="ntf-ia-box" style="display:none; margin:-6px 0 14px; border:1px solid var(--border-mid); border-radius:var(--r-sm); padding:10px; background:var(--surface);">
+        <div class="field"><label>O que a notificação deve registrar?</label>
+          <textarea id="ntf-ia-pedido" style="min-height:64px" placeholder="Ex.: registrar que as visitas de outubro ficaram abaixo do mínimo e orientar a regularizar o registro no e-SUS até o dia 30."></textarea></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="docIaGerar('ntf','redigir')">✨ Redigir o texto</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="docIaGerar('ntf','revisar')">🪄 Revisar o texto que já escrevi</button>
+        </div>
+        <div id="ntf-ia-status" style="font-size:.74rem; margin-top:6px;"></div>
+        <div style="font-size:.68rem; color:var(--muted); margin-top:4px;">O pedido é enviado à IA (Google Gemini). Descreva os fatos sem dados de saúde ou informações sigilosas. Revise sempre o resultado.</div>
+      </div>
+
+      <div class="form-row cols-2" style="margin-bottom:10px;">
+        <div class="field">
+          <label>Ofício relacionado (opcional)</label>
+          <select id="ntf-oficio-rel" onchange="atualizarPreviewNotificacao()"></select>
+        </div>
+        <div class="field">
+          <label>Anexos (um por linha)</label>
+          <textarea id="ntf-anexos" style="min-height:40px" placeholder="Ex: Relatório de visitas de outubro" oninput="atualizarPreviewNotificacao()"></textarea>
+        </div>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:8px; font-size:.78rem; cursor:pointer; margin-bottom:14px;">
+        <input type="checkbox" id="ntf-testemunhas" style="width:auto" onchange="atualizarPreviewNotificacao()">
+        <span>Incluir campo de <strong>testemunhas</strong> (para o caso de o servidor se recusar a assinar)</span>
+      </label>
 
       <div class="field" style="margin-bottom:14px;">
         <label>Emissor / Assinante Cadastrado</label>
@@ -3650,10 +4039,14 @@ Coordenação de RH
         <div class="field"><label>Cargo do Emissor / Assinante</label><input id="ntf-emissor-cargo" placeholder="Ex: Coordenadora APS" oninput="atualizarPreviewNotificacao()"></div>
       </div>
 
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <button class="btn btn-primary" id="btn-salvar-notificacao" onclick="salvarNotificacao()">💾 Salvar & Emitir Notificação</button>
-        <button class="btn btn-ghost" onclick="imprimirNotificacaoAtual()">🖨️ Imprimir PDF</button>
         <button class="btn btn-ghost" onclick="carregarNovaNotificacao()">🧹 Limpar</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-ghost" onclick="docAcaoFormulario('ntf','baixar')">📄 Baixar PDF</button>
+        <button class="btn btn-ghost" onclick="imprimirNotificacaoAtual()">🖨️ Abrir / Imprimir</button>
+        <button class="btn btn-success" onclick="docAcaoFormulario('ntf','assinar')">🖋️ Assinar digitalmente</button>
       </div>
 
       <div id="ntf-link-action-box" style="display:none; background:var(--surface); border:1px solid var(--border-mid); padding:12px; border-radius:var(--r-sm); gap:8px; align-items:center; margin-top:10px;">
@@ -3675,10 +4068,15 @@ Coordenação de RH
 
   <!-- Histórico -->
   <div class="ev-card" style="margin-top:20px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
       <h3>📋 Histórico de Notificações Emitidas</h3>
-      <input type="text" id="ntf-busca" placeholder="🔍 Buscar por número, assunto, destinatário..." oninput="renderHistoricoNotificacoes()" style="padding:6px 10px; font-size:0.78rem; max-width:340px; flex:1;">
+      <div style="display:flex; gap:8px; flex:1; flex-wrap:wrap; justify-content:flex-end;">
+        <input type="text" id="ntf-busca" class="doc-ctl" placeholder="🔍 Buscar por número, assunto, servidor, texto..." oninput="renderHistoricoNotificacoes()" style="padding:6px 10px; font-size:0.78rem; max-width:340px; flex:1; min-width:180px;">
+        <select id="ntf-filtro-status" class="doc-ctl" onchange="renderHistoricoNotificacoes()" style="padding:6px 8px; font-size:0.78rem; width:auto;"></select>
+        <select id="ntf-filtro-ano" class="doc-ctl" onchange="renderHistoricoNotificacoes()" style="padding:6px 8px; font-size:0.78rem; width:auto;"></select>
+      </div>
     </div>
+    <div id="ntf-lacunas" style="display:none; font-size:.74rem; color:var(--muted); margin-bottom:10px;"></div>
     <div id="lista-notificacoes">
       <div class="empty"><div class="icon">⚠️</div><p>Nenhuma notificação cadastrada.</p></div>
     </div>
@@ -4266,6 +4664,18 @@ Coordenação de RH
           <div class="periodo-title">3 Períodos</div>
           <div class="periodo-desc">10 + 10 + 10 dias</div>
         </div>
+        <div class="periodo-option" onclick="selecionarTipoPeriodo(4)" id="aut-per-4">
+          <div class="periodo-check">✓</div>
+          <div class="periodo-icon">📅📅</div>
+          <div class="periodo-title">2 Períodos</div>
+          <div class="periodo-desc">20 + 10 dias</div>
+        </div>
+        <div class="periodo-option" onclick="selecionarTipoPeriodo(5)" id="aut-per-5">
+          <div class="periodo-check">✓</div>
+          <div class="periodo-icon">📅📅</div>
+          <div class="periodo-title">2 Períodos</div>
+          <div class="periodo-desc">10 + 20 dias</div>
+        </div>
       </div>
     </div>
 
@@ -4541,9 +4951,15 @@ Coordenação de RH
       <button class="btn btn-ghost" onclick="pmAbrirConfigPiso()">⚙️ Configurar Piso</button>
       <button class="btn btn-ghost" onclick="pmAbrirBeneficios()">🧷 Benefícios Fixos</button>
     </div>
-    <div class="field" style="margin-top:12px">
-      <label>🔍 Buscar servidor (nome ou matrícula)</label>
-      <input id="pm-busca" placeholder="Digite o nome ou a matrícula..." oninput="pmSetBusca(this.value)">
+    <div class="form-row cols-2" style="margin-top:12px">
+      <div class="field">
+        <label>🏥 Setor</label>
+        <select id="pm-filtro-setor" onchange="pmFiltrarSetor()"><option value="">Todos os setores</option></select>
+      </div>
+      <div class="field">
+        <label>🔍 Buscar servidor (nome ou matrícula)</label>
+        <input id="pm-busca" placeholder="Digite o nome ou a matrícula..." oninput="pmSetBusca(this.value)">
+      </div>
     </div>
     <div class="info-box" style="margin-top:12px;font-size:.78rem">
       Ao abrir um mês novo, o sistema <strong>puxa automaticamente todos os servidores cadastrados</strong>
@@ -5359,6 +5775,11 @@ function normalizarCamposObjeto(obj) {
 async function migrarDadosLocaisParaNuvem(tabela, pendentes) {
   if (!pendentes || !Array.isArray(pendentes) || pendentes.length === 0) return;
   console.log(`📤 Enviando ${pendentes.length} registros locais de [${tabela}] para o Supabase...`);
+  if ((tabela === 'oficios' || tabela === 'notificacoes') && typeof salvarDocsCompat === 'function') {
+    // Tolera a falta das colunas novas ("extras") enquanto o script SQL não for executado
+    await salvarDocsCompat(tabela, pendentes);
+    return;
+  }
   try {
     if (tabela === 'eventos') {
       for (const ev of pendentes) {
@@ -6278,8 +6699,8 @@ function renderAniversariantes() {
 
   // Lista filtrada pelo mês selecionado, ordenada por dia
   // IMPORTANTE: Filtrar servidores que podem ter sido deletados do banco recentemente
-  const servidoresValidos = DB.servidores();
-  const lista = servidoresValidos
+  // Só os servidores dos setores que o usuário pode ver (a mesma base dos números acima)
+  const lista = servidores
     .filter(s => {
       const [,, m] = s.nascimento.match(/(\d{4})-(\d{2})-(\d{2})/) || [];
       return parseInt(m) - 1 === mesAtual;
@@ -7194,7 +7615,14 @@ const badgeObserver = new MutationObserver(syncBnavBadges);
 <script src="eventos.js"></script>
 <script src="reports.js"></script>
 <script src="protocolo-entrega.js"></script>
+<script src="qrcode.vendor.js"></script>
 <script src="oficios.js"></script>
+<script src="oficios-pdf.js"></script>
+<script src="sistemas.js"></script>
+<script src="atestado-rh.js"></script>
+<script src="ouvidoria.js"></script>
+<script src="ia-gestao.js"></script>
+<script src="assinatura.js"></script>
 <script>
 // Módulo Fechamento de Ponto Mensal (APS).
 // Grade editável, fechamento do mês, histórico e impressão com alterações em vermelho.
@@ -7264,11 +7692,10 @@ function pmBaseDados() {
   };
 }
 
+// A folha do mês é uma só para a Secretaria: é sempre montada com o cadastro inteiro.
+// Cada usuário vê nela só os setores que está autorizado (pmLinhaVisivel).
 function pmServidoresDoCadastro() {
-  let lista = [];
-  try {
-    lista = (typeof getServidoresAcessiveis === 'function') ? getServidoresAcessiveis() : DB.servidores();
-  } catch (e) { lista = DB.servidores(); }
+  const lista = DB.servidores();
 
   const ehMedico = (cargo) => /m[ée]dic/i.test(String(cargo || ''));
   const mapRow = (s, item) => ({
@@ -7292,6 +7719,60 @@ function pmServidoresDoCadastro() {
     servidores: servidores.map((s, i) => mapRow(s, i + 1)),
     medicos: medicos.map((s, i) => mapRow(s, i + 1))
   };
+}
+
+// Setores que o usuário logado pode ver na folha (null = todos)
+function pmSetoresPermitidos() {
+  try {
+    const sessao = JSON.parse(sessionStorage.getItem('ferias_sessao') || '{}');
+    if (sessao.role === 'gestor' && Array.isArray(sessao.setores) && sessao.setores.length) return sessao.setores;
+  } catch (e) { /* sem sessão */ }
+  return null;
+}
+
+function pmNormSetor(x) {
+  return pmNorm(x).replace(/\s+/g, ' ').trim();
+}
+
+// A linha aparece se o setor dela é permitido ao usuário e bate com o setor escolhido no filtro
+function pmLinhaVisivel(p) {
+  const st = pmNormSetor(p && p.setor);
+  const perm = pmSetoresPermitidos();
+  if (perm && !perm.some(x => pmNormSetor(x) === st)) return false;
+  const el = document.getElementById('pm-filtro-setor');
+  const filtro = el ? el.value : '';
+  if (filtro && pmNormSetor(filtro) !== st) return false;
+  return true;
+}
+
+function pmPopularSetores() {
+  const sel = document.getElementById('pm-filtro-setor');
+  if (!sel) return;
+  const atual = sel.value;
+  const perm = pmSetoresPermitidos();
+  let setores;
+  if (perm) {
+    setores = perm.slice();
+  } else {
+    const set = new Set(typeof getTodosSetores === 'function' ? getTodosSetores() : []);
+    ['servidores', 'medicos'].forEach(k => ((_pmFolha && _pmFolha.dados && _pmFolha.dados[k]) || []).forEach(p => { if (p.setor) set.add(p.setor); }));
+    setores = [...set];
+  }
+  setores.sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+  sel.innerHTML = `<option value="">${perm ? (perm.length > 1 ? 'Todos os meus setores' : esc(perm[0])) : 'Todos os setores'}</option>` +
+    (perm && perm.length === 1 ? '' : setores.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join(''));
+  if (atual && [...sel.options].some(o => o.value === atual)) sel.value = atual;
+}
+
+function pmFiltrarSetor() {
+  pmRenderTabela('servidor');
+  pmRenderTabela('medico');
+  pmRenderHistorico();
+}
+
+// Cópia das linhas visíveis, renumeradas, para impressão e exportação
+function pmListaVisivel(lista) {
+  return (lista || []).filter(pmLinhaVisivel).map((p, i) => ({ ...p, item: i + 1 }));
 }
 
 function pmList(tipo) {
@@ -7473,6 +7954,7 @@ async function pmCarregarMes() {
   document.getElementById('pm-responsavel').value = folha.responsavel || a.nome || '';
   document.getElementById('pm-funcao').value = folha.funcao || a.cargo || 'Coordenador';
 
+  pmPopularSetores();
   pmRenderStatus();
   pmRenderTabela('servidor');
   pmRenderTabela('medico');
@@ -7506,6 +7988,27 @@ function pmCriarFolha(mes) {
 
 function pmPuxarCadastro() {
   if (!_pmFolha) return;
+  const perm = pmSetoresPermitidos();
+  if (perm) {
+    // Gestor: atualiza só as linhas dos seus setores; as dos outros setores ficam como estão
+    if (!confirm('Atualizar, a partir do cadastro, os servidores dos seus setores neste mês?\n\nAs alterações já feitas nesses setores serão perdidas. Os outros setores não são alterados.')) return;
+    const novos = pmServidoresDoCadastro();
+    const ehMeu = p => perm.some(x => pmNormSetor(x) === pmNormSetor(p.setor));
+    novos.servidores = novos.servidores.filter(ehMeu);
+    novos.medicos = novos.medicos.filter(ehMeu);
+    pmAplicarBeneficiosFixos(novos);
+    ['servidores', 'medicos'].forEach(k => {
+      const mantidas = (_pmFolha.dados[k] || []).filter(p => !ehMeu(p));
+      const juntas = mantidas.concat(novos[k]).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'));
+      juntas.forEach((x, i) => { x.item = i + 1; });
+      _pmFolha.dados[k] = juntas;
+    });
+    DB.savePontoFolha(_pmFolha);
+    pmPopularSetores();
+    pmRenderTabela('servidor');
+    pmRenderTabela('medico');
+    return toastMsg('Servidores dos seus setores atualizados!', 'success');
+  }
   if (!confirm('Substituir a grade deste mês por TODOS os servidores do cadastro?\n\nAs alterações já feitas neste mês serão perdidas.')) return;
   const dados = pmServidoresDoCadastro();
   if (!dados.servidores.length && !dados.medicos.length) return toastMsg('Nenhum servidor cadastrado encontrado.', 'warning');
@@ -7513,6 +8016,7 @@ function pmPuxarCadastro() {
   pmAplicarBeneficiosFixos(dados);
   _pmFolha.dados = dados;
   DB.savePontoFolha(_pmFolha);
+  pmPopularSetores();
   pmRenderTabela('servidor');
   pmRenderTabela('medico');
   toastMsg('Servidores do cadastro carregados!', 'success');
@@ -7549,12 +8053,13 @@ function pmRenderTabela(tipo) {
   if (!tbody) return;
   const lista = pmList(tipo);
   const entradas = lista.map((p, idx) => ({ p, idx })).filter(e => {
+    if (!pmLinhaVisivel(e.p)) return false;
     if (!_pmBusca) return true;
     return String(e.p.nome || '').toLowerCase().includes(_pmBusca) ||
            String(e.p.matricula || '').toLowerCase().includes(_pmBusca);
   });
   if (!entradas.length) {
-    tbody.innerHTML = `<tr><td colspan="${PM_CAMPOS.length + 2}" style="text-align:center;padding:18px;color:var(--muted)">${_pmBusca ? 'Nenhum servidor encontrado para a busca.' : 'Nenhum registro. Use "Adicionar linha".'}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${PM_CAMPOS.length + 2}" style="text-align:center;padding:18px;color:var(--muted)">${_pmBusca ? 'Nenhum servidor encontrado para a busca.' : (lista.length ? 'Nenhum servidor deste(s) setor(es) nesta lista.' : 'Nenhum registro. Use "Adicionar linha".')}</td></tr>`;
     return;
   }
   tbody.innerHTML = entradas.map(({ p, idx }) => {
@@ -7693,7 +8198,10 @@ function pmSalvarAlteracao() {
 function pmAdicionarLinha(tipo) {
   if (!_pmFolha) return;
   const lista = pmList(tipo);
-  lista.push({ item: lista.length + 1, nome: '', matricula: '', setor: '', funcao: '', situacao: '', falta: '-', fracao: '-', ins: '', not: '-', int: '-', disp: '-', grat: '-', comp: '-', obs: '', alterados: {} });
+  const perm = pmSetoresPermitidos();
+  const filtro = (document.getElementById('pm-filtro-setor') || {}).value || '';
+  const setorNovo = filtro || (perm ? perm[0] : '');
+  lista.push({ item: lista.length + 1, nome: '', matricula: '', setor: setorNovo, funcao: '', situacao: '', falta: '-', fracao: '-', ins: '', not: '-', int: '-', disp: '-', grat: '-', comp: '-', obs: '', alterados: {} });
   DB.savePontoFolha(_pmFolha);
   pmRenderTabela(tipo);
 }
@@ -7736,6 +8244,7 @@ function pmReabrir() {
 
 function pmReporBase() {
   if (!_pmFolha) return;
+  if (pmSetoresPermitidos()) return toastMsg('Somente o administrador pode repor a lista base, porque ela vale para todos os setores.', 'warning');
   if (!confirm('Isso substitui a grade deste mês pela lista base. Continuar?')) return;
   _pmFolha.dados = pmBaseDados();
   DB.savePontoFolha(_pmFolha);
@@ -7747,8 +8256,13 @@ function pmReporBase() {
 function pmRenderHistorico() {
   const tbody = document.getElementById('pm-historico');
   if (!tbody) return;
+  // Mostra só as alterações de servidores visíveis para este usuário/filtro
+  const nomesVisiveis = new Set();
+  ['servidores', 'medicos'].forEach(k => ((_pmFolha && _pmFolha.dados && _pmFolha.dados[k]) || []).forEach(p => { if (pmLinhaVisivel(p)) nomesVisiveis.add(pmNorm(p.nome)); }));
+  const filtrando = !!pmSetoresPermitidos() || !!((document.getElementById('pm-filtro-setor') || {}).value);
   const regs = DB.pontoHistorico()
     .filter(h => h.mes === _pmMesAtual)
+    .filter(h => !filtrando || nomesVisiveis.has(pmNorm(h.funcionario)))
     .sort((a, b) => String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')));
   if (!regs.length) {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:18px;color:var(--muted)">Nenhuma alteração registrada.</td></tr>';
@@ -7768,7 +8282,7 @@ function pmExportarCSV() {
   if (!_pmFolha) return;
   const linhas = [PM_CAMPOS.map(c => c.label).join(';')];
   ['servidores', 'medicos'].forEach(k => {
-    (_pmFolha.dados[k] || []).forEach(p => {
+    pmListaVisivel(_pmFolha.dados[k]).forEach(p => {
       linhas.push(PM_CAMPOS.map(c => `"${String(p[c.key] ?? '').replace(/"/g, '""')}"`).join(';'));
     });
   });
@@ -7851,12 +8365,12 @@ function pmImprimir() {
     </div>
 
     ${cabecalho('PONTO DOS SERVIDORES LOTADOS NA APS', periodo)}
-    ${pmTabelaPrint(_pmFolha.dados.servidores)}
+    ${pmTabelaPrint(pmListaVisivel(_pmFolha.dados.servidores))}
     ${assinaturas}
 
     <div class="page-break"></div>
     ${cabecalho('PONTO DOS SERVIDORES LOTADOS NA APS - MÉDICOS DA ESF', periodo)}
-    ${pmTabelaPrint(_pmFolha.dados.medicos)}
+    ${pmTabelaPrint(pmListaVisivel(_pmFolha.dados.medicos))}
     ${assinaturas}
   </body>
   </html>`;
@@ -7899,10 +8413,15 @@ function pmImprimir() {
     <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">
       Selecione o arquivo <strong>.pfx</strong>/<strong>.p12</strong> e informe a senha. O certificado fica <strong>apenas neste navegador</strong> (nunca é enviado para nenhum servidor).
     </p>
+    <div id="ds-cofre-info" style="display:none;margin-bottom:10px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:10px 12px;font-size:.8rem"></div>
     <div class="form-row cols-2">
       <div class="field"><label>Arquivo do Certificado (.pfx/.p12)</label><input type="file" id="ds-pfx" accept=".pfx,.p12,application/x-pkcs12"></div>
-      <div class="field"><label>Senha do Certificado</label><input type="password" id="ds-senha" placeholder="••••••••"></div>
+      <div class="field"><label>Senha do Certificado</label><input type="password" id="ds-senha" placeholder="••••••••" autocomplete="off"></div>
     </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.8rem;cursor:pointer">
+      <input type="checkbox" id="ds-lembrar" style="width:auto">
+      <span>Lembrar o certificado <strong>neste aparelho</strong> (a senha continua sendo pedida a cada uso; não marque em computador compartilhado)</span>
+    </label>
     <div class="field" style="margin-top:10px">
       <label>Cadeia de certificados — AC intermediária/raiz (.cer/.crt/.pem/.p7b)</label>
       <input type="file" id="ds-chain" accept=".cer,.crt,.pem,.p7b,.p7c" multiple onchange="dsAdicionarCadeia(this)">
@@ -8313,47 +8832,67 @@ async function dsAdicionarCadeia(input) {
   else toastMsg('Não foi possível ler os arquivos de cadeia.', 'warning');
 }
 
-function dsCarregarPfx() {
+async function dsCarregarPfx() {
   if (typeof forge === 'undefined') return toastMsg('Biblioteca de certificado não carregou (verifique a internet).', 'error');
   const file = document.getElementById('ds-pfx').files[0];
   const senha = document.getElementById('ds-senha').value;
-  if (!file) return toastMsg('Selecione o arquivo .pfx.', 'warning');
+  const lembrar = !!(document.getElementById('ds-lembrar') && document.getElementById('ds-lembrar').checked);
 
-  const reader = new FileReader();
-  reader.onload = async function (e) {
-    try {
-      const bin = dsBinFromArrayBuffer(e.target.result);
-      const p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(bin), senha);
+  // Sem arquivo selecionado: usa o certificado salvo neste aparelho (se houver)
+  let buffer = null, nomeArq = '', veioDoCofre = false;
+  if (file) {
+    buffer = await file.arrayBuffer();
+    nomeArq = file.name;
+  } else {
+    const reg = await dsCofreLer();
+    if (reg && reg.bytes) { buffer = reg.bytes; nomeArq = reg.nome; veioDoCofre = true; }
+  }
+  if (!buffer) return toastMsg('Selecione o arquivo .pfx.', 'warning');
+  if (!senha) return toastMsg('Informe a senha do certificado.', 'warning');
 
-      const certBags = p12.getBags({ bagType: forge.pki.oids.certBag });
-      const certArr = certBags[forge.pki.oids.certBag] || [];
-      const cert = certArr[0] && certArr[0].cert;
+  try {
+    const bin = dsBinFromArrayBuffer(buffer);
+    const p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(bin), senha);
 
-      let key;
-      const shrouded = p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[forge.pki.oids.pkcs8ShroudedKeyBag];
-      if (shrouded && shrouded[0] && shrouded[0].key) key = shrouded[0].key;
-      if (!key) {
-        const plain = p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag];
-        if (plain && plain[0] && plain[0].key) key = plain[0].key;
-      }
-      if (!cert || !key) throw new Error('Certificado ou chave privada não encontrados no arquivo.');
+    const certBags = p12.getBags({ bagType: forge.pki.oids.certBag });
+    const certArr = (certBags[forge.pki.oids.certBag] || []).map(function (b) { return b.cert; }).filter(Boolean);
 
-      _dsCert = cert; _dsKey = key;
-      _dsCerts = certArr.map(function (b) { return b.cert; }).filter(Boolean);
-      dsAplicarCadeiaEmbutida();
+    let key;
+    const shrouded = p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[forge.pki.oids.pkcs8ShroudedKeyBag];
+    if (shrouded && shrouded[0] && shrouded[0].key) key = shrouded[0].key;
+    if (!key) {
+      const plain = p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag];
+      if (plain && plain[0] && plain[0].key) key = plain[0].key;
+    }
+    // O titular é o certificado que casa com a chave privada (não necessariamente o primeiro)
+    const cert = dsEscolherCertTitular(certArr, key);
+    if (!cert || !key) throw new Error('Certificado ou chave privada não encontrados no arquivo.');
 
-      dsMostrarInfoCert();
+    _dsCert = cert; _dsKey = key;
+    _dsCerts = certArr;
+    dsAplicarCadeiaEmbutida();
+
+    // A senha nunca fica guardada: some do campo assim que o certificado abre
+    document.getElementById('ds-senha').value = '';
+    if (file && lembrar) {
+      try { await dsCofreSalvar(buffer, nomeArq); } catch (e3) { console.warn('Cofre:', e3); }
+    }
+    dsCofreAtualizarUI();
+
+    dsMostrarInfoCert();
+    if (!dsCadeiaCompleta()) {
       toastMsg('Certificado carregado! Buscando cadeia de ACs...', 'info');
       try { await dsBuscarCadeiaAIA(_dsCert, 0); } catch (e2) { console.warn('AIA:', e2); }
       dsMostrarInfoCert();
-      toastMsg('Certificado carregado com sucesso!', 'success');
-    } catch (err) {
-      console.error(err);
-      _dsCert = null; _dsKey = null;
-      toastMsg('Erro ao ler o certificado: ' + (err.message || err) + ' (senha incorreta?)', 'error');
     }
-  };
-  reader.readAsArrayBuffer(file);
+    toastMsg('Certificado carregado com sucesso!', 'success');
+  } catch (err) {
+    console.error(err);
+    _dsCert = null; _dsKey = null;
+    const senhaErrada = /mac|password|senha|invalid/i.test(String(err && err.message));
+    toastMsg(senhaErrada ? 'Senha do certificado incorreta.' : 'Erro ao ler o certificado: ' + (err.message || err), 'error');
+    if (veioDoCofre && !senhaErrada) toastMsg('Se o problema continuar, selecione o arquivo .pfx novamente.', 'warning');
+  }
 }
 
 function dsAssinarPdf() {
@@ -8366,22 +8905,7 @@ function dsAssinarPdf() {
     try {
       const bin = dsBinFromArrayBuffer(e.target.result);
 
-      const p7 = forge.pkcs7.createSignedData();
-      p7.content = forge.util.createBuffer(bin);
-      (_dsCerts.length ? _dsCerts : [_dsCert]).forEach(function (c) { p7.addCertificate(c); });
-      p7.addSigner({
-        key: _dsKey,
-        certificate: _dsCert,
-        digestAlgorithm: forge.pki.oids.sha256,
-        authenticatedAttributes: [
-          { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
-          { type: forge.pki.oids.messageDigest },
-          { type: forge.pki.oids.signingTime, value: new Date() }
-        ]
-      });
-      p7.sign({ detached: true });
-
-      const der = forge.asn1.toDer(p7.toAsn1()).getBytes();
+      const der = dsCriarCms(bin);
       const out = new Uint8Array(der.length);
       for (let i = 0; i < der.length; i++) out[i] = der.charCodeAt(i) & 0xff;
       const blob = new Blob([out], { type: 'application/pkcs7-signature' });
@@ -8564,24 +9088,13 @@ async function dsAssinarComPosicao() {
   if (!_dsCert || !_dsKey) return toastMsg('Carregue o certificado primeiro.', 'warning');
   if (!_dsPdfBytes) return toastMsg('Selecione o PDF.', 'warning');
   if (!_dsPlace) return toastMsg('Clique na página para posicionar a assinatura.', 'warning');
+  if (dsPdfJaAssinado(_dsPdfBytes)) return toastMsg('Este PDF já possui assinatura digital. Use o botão "Assinar PAdES (Adobe)" para acrescentar outra sem invalidar a anterior.', 'warning');
 
   try {
     const buf = _dsPdfBytes.buffer.slice(_dsPdfBytes.byteOffset, _dsPdfBytes.byteOffset + _dsPdfBytes.length);
     const bin = dsBinFromArrayBuffer(buf);
 
-    const p7 = forge.pkcs7.createSignedData();
-    p7.content = forge.util.createBuffer(bin);
-    p7.addCertificate(_dsCert);
-    p7.addSigner({
-      key: _dsKey, certificate: _dsCert, digestAlgorithm: forge.pki.oids.sha256,
-      authenticatedAttributes: [
-        { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
-        { type: forge.pki.oids.messageDigest },
-        { type: forge.pki.oids.signingTime, value: new Date() }
-      ]
-    });
-    p7.sign({ detached: true });
-    const der = forge.asn1.toDer(p7.toAsn1()).getBytes();
+    const der = dsCriarCms(bin);
     const p7s = new Uint8Array(der.length);
     for (let i = 0; i < der.length; i++) p7s[i] = der.charCodeAt(i) & 0xff;
 
@@ -8631,68 +9144,46 @@ async function dsAssinarPades() {
   res.innerHTML = '⏳ Gerando assinatura PAdES... aguarde.';
 
   try {
-    // Polyfill de Buffer (as bibliotecas PAdES usam Buffer do Node)
-    if (!window.Buffer) {
-      const bm = await import('https://cdn.jsdelivr.net/npm/buffer@6.0.3/+esm');
-      window.Buffer = bm.Buffer;
-    }
-    const pdfLib = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
-    const signpdfMod = await import('https://cdn.jsdelivr.net/npm/@signpdf/signpdf@3.2.4/+esm');
-    const placeMod = await import('https://cdn.jsdelivr.net/npm/@signpdf/placeholder-pdf-lib@3.2.4/+esm');
-    const SignPdf = signpdfMod.SignPdf || signpdfMod.default;
-    const Signer = signpdfMod.Signer || (signpdfMod.default && signpdfMod.default.Signer);
-    const pdflibAddPlaceholder = placeMod.pdflibAddPlaceholder || (placeMod.default && placeMod.default.pdflibAddPlaceholder);
-    if (!SignPdf || !Signer || !pdflibAddPlaceholder) throw new Error('Bibliotecas PAdES não carregaram corretamente.');
-
-    const doc = await pdfLib.PDFDocument.load(_dsPdfBytes);
-    const page = doc.getPage(_dsPlace.page);
-    const x = _dsPlace.xPt, y = _dsPlace.yPt, w = _dsPlace.wPt, h = _dsPlace.hPt;
-    const { rgb, StandardFonts } = pdfLib;
+    // Bibliotecas PAdES empacotadas no próprio sistema (sem depender de CDN externo)
+    const { pdfLib, SignPdf, Signer, Buffer: PBuffer } = await dsCarregarBibliotecaPades();
     const cn = _dsCert.subject.getField('CN') ? _dsCert.subject.getField('CN').value : '';
+    const jaAssinado = dsPdfJaAssinado(_dsPdfBytes);
 
-    // Aparência visível: selo ICP-Brasil (ou imagem do usuário), ajustado à caixa sem distorcer
-    const aparenciaBytes = await dsObterAparenciaBytes();
-    const png = await doc.embedPng(aparenciaBytes);
-    const fit = Math.min(w / png.width, h / png.height);
-    const dw = png.width * fit, dh = png.height * fit;
-    page.drawImage(png, { x: x + (w - dw) / 2, y: y + (h - dh) / 2, width: dw, height: dh });
-
-    // Cria o campo de assinatura (placeholder) com ByteRange/Contents
-    pdflibAddPlaceholder({
-      pdfDoc: doc,
-      reason: 'Assinatura digital',
-      contactInfo: '',
-      name: cn,
-      location: 'Itacarambi - MG',
-      signingTime: new Date(),
-      signatureLength: 16384,
-      widgetRect: [x, y, x + w, y + h],
-      subFilter: 'adbe.pkcs7.detached'
-    });
-
-    // Objeto streams desativado (obrigatório para localizar o placeholder)
-    const withPlaceholder = await doc.save({ useObjectStreams: false });
+    // Gravação incremental: o arquivo original é mantido byte a byte e a assinatura é
+    // acrescentada ao final. Assim, assinaturas que o PDF já tenha continuam válidas.
+    async function prepararPdf(incremental) {
+      const doc = await pdfLib.PDFDocument.load(_dsPdfBytes, incremental ? { forIncrementalUpdate: true } : {});
+      const png = await doc.embedPng(await dsObterAparenciaBytes());
+      dsAdicionarCampoAssinatura(pdfLib, doc, _dsPlace.page, {
+        rect: [_dsPlace.xPt, _dsPlace.yPt, _dsPlace.wPt, _dsPlace.hPt],
+        imagem: png,
+        nome: cn,
+        motivo: 'Assinatura digital',
+        local: 'Itacarambi - MG',
+        data: new Date(),
+        tamanho: 16384
+      });
+      return await doc.save({ useObjectStreams: false, updateFieldAppearances: false });
+    }
+    let withPlaceholder;
+    try {
+      withPlaceholder = await prepararPdf(true);
+    } catch (eInc) {
+      // Um PDF já assinado só pode receber nova assinatura de forma incremental
+      if (jaAssinado) throw new Error('Este PDF já possui assinatura e não pôde ser assinado novamente sem invalidá-la (' + (eInc.message || eInc) + ').');
+      console.warn('Gravação incremental indisponível; regravando o PDF.', eInc);
+      withPlaceholder = await prepararPdf(false);
+    }
 
     // Assinador: gera o PKCS#7 (CMS) com o certificado
     const signer = new Signer();
     signer.sign = async function (buffer) {
-      const p7 = forge.pkcs7.createSignedData();
-      p7.content = forge.util.createBuffer(buffer.toString('binary'));
-      (_dsCerts.length ? _dsCerts : [_dsCert]).forEach(function (c) { p7.addCertificate(c); });
-      p7.addSigner({
-        key: _dsKey, certificate: _dsCert, digestAlgorithm: forge.pki.oids.sha256,
-        authenticatedAttributes: [
-          { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
-          { type: forge.pki.oids.messageDigest },
-          { type: forge.pki.oids.signingTime, value: new Date() }
-        ]
-      });
-      p7.sign({ detached: true });
-      const der = forge.asn1.toDer(p7.toAsn1()).getBytes();
-      return window.Buffer.from(der, 'binary');
+      // CAdES-BES: a hora da assinatura vai no dicionário do PDF (/M), não no CMS
+      const der = dsCriarCms(buffer.toString('binary'), { incluirHora: false });
+      return PBuffer.from(der, 'binary');
     };
 
-    const signed = await new SignPdf().sign(window.Buffer.from(withPlaceholder), signer);
+    const signed = await new SignPdf().sign(PBuffer.from(withPlaceholder), signer);
     const out = new Uint8Array(signed.length);
     for (let i = 0; i < signed.length; i++) out[i] = signed[i];
 

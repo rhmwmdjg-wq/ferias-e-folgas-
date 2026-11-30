@@ -26,7 +26,11 @@ const MODULOS_SISTEMA = [
   { id: 'protocolo', tab: 'tab-protocolo', label: 'Protocolo de Entrega' },
   { id: 'presenca', tab: 'tab-presenca', label: 'Lista de Presença' },
   { id: 'relatorio', tab: 'tab-relatorio', label: 'Relatório Geral' },
-  { id: 'mapaausencias', tab: 'tab-mapaausencias', label: 'Mapa de Ausências' }
+  { id: 'mapaausencias', tab: 'tab-mapaausencias', label: 'Mapa de Ausências' },
+  { id: 'sistemas', tab: 'tab-sistemas', label: 'Sistemas Parceiros' },
+  { id: 'atestadorh', tab: 'tab-atestadorh', label: 'Enviar Atestado ao RH' },
+  { id: 'ouvidoria', tab: 'tab-ouvidoria', label: 'Ouvidoria Anônima' },
+  { id: 'iagestao', tab: 'tab-iagestao', label: 'Central de IA' }
 ];
 
 function labelModulo(id) {
