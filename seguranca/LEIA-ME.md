@@ -25,6 +25,7 @@ o banco volta a ficar exposto até a Parte B ser rodada de novo.
 ## O que testar na etapa 2
 
 - Entrar como **admin** com a senha atual.
+- Abrir `app-atestado.html` no link de prévia (é a tela do app **Atlas Atestados**) e entrar como gestor. O app instalado no celular só muda depois da etapa 3.
 - Entrar como um **gestor** e conferir se os módulos dele aparecem.
 - Entrar como um **servidor** (matrícula e senha): o sistema deve pedir uma
   senha nova no primeiro acesso.
@@ -46,6 +47,9 @@ o banco volta a ficar exposto até a Parte B ser rodada de novo.
   login da gestão. Os links de ofício, notificação e comprovante já emitidos
   continuam abrindo sem login.
 - Sem internet não é possível fazer login (quem já está dentro continua).
+- O aplicativo **Atlas Atestados** (celular) passa a usar o mesmo login: depois
+  da etapa 3, cada gestor entra de novo no app uma vez. Quem estiver com senha
+  provisória precisa criar a senha pessoal no sistema pelo navegador antes.
 
 ## O que este trabalho não cobre
 

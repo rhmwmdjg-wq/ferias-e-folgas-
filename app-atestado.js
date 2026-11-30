@@ -1,7 +1,8 @@
 // Atlas Atestados — aplicativo de celular para enviar atestados ao RH.
 //
 // Usa os mesmos dados e regras do módulo "Enviar Atestado ao RH" do Atlas Saúde:
-// - login com o usuário e a senha do Atlas (gestor com o módulo liberado, ou administrador);
+// - login com o usuário e a senha do Atlas (gestor com o módulo liberado, ou administrador),
+//   conferidos pelo login do Supabase (a senha nunca é baixada para o aparelho);
 // - servidores do banco do Atlas, limitados aos setores do gestor;
 // - envio pela mesma função do servidor (e-mail da Coordenação → RH da Prefeitura);
 // - cada envio é gravado no log do Atlas, no mesmo formato da tela do sistema, e aparece
@@ -13,6 +14,7 @@ const APP_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
 const APP_ENVIO_URL = 'https://bgvwaamwgcathojxtjqf.supabase.co/functions/v1/atlas-enviar-atestado';
 const APP_MAX_BYTES = 8 * 1024 * 1024;
 const APP_SESSAO_LS = 'atlas_app_sessao';
+const APP_AUTH_LS = 'atlas_app_auth';   // tokens do login do Supabase (renovados sozinhos)
 const APP_SESSAO_DIAS = 30;
 const APP_ACAO_LOG = 'Documento (app)';
 
@@ -55,13 +57,63 @@ async function sha256Hex(texto) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function sb(caminho, opcoes) {
+// ===================== LOGIN DO SUPABASE (tokens) =====================
+let _auth = null;
+
+async function authPedir(tipo, corpo) {
+  const resp = await fetch(APP_SB_URL + '/auth/v1/token?grant_type=' + tipo, {
+    method: 'POST',
+    headers: { apikey: APP_SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo)
+  });
+  let d = {};
+  try { d = await resp.json(); } catch (e) { /* sem corpo */ }
+  if (!resp.ok) {
+    const err = new Error(d.error_description || d.msg || d.message || ('Erro ' + resp.status));
+    err.status = resp.status;
+    throw err;
+  }
+  return d;
+}
+
+function authGuardar(d) {
+  _auth = {
+    access_token: d.access_token,
+    refresh_token: d.refresh_token,
+    expira: d.expires_at ? d.expires_at * 1000 : Date.now() + (Number(d.expires_in) || 3600) * 1000
+  };
+  localStorage.setItem(APP_AUTH_LS, JSON.stringify(_auth));
+}
+
+function authLimpar() {
+  _auth = null;
+  localStorage.removeItem(APP_AUTH_LS);
+}
+
+// Devolve um token válido, renovando quando estiver para vencer. Sem login: null.
+async function authToken(forcarRenovacao) {
+  if (!_auth) { try { _auth = JSON.parse(localStorage.getItem(APP_AUTH_LS) || 'null'); } catch (e) { _auth = null; } }
+  if (!_auth || !_auth.refresh_token) return null;
+  if (forcarRenovacao || !_auth.access_token || _auth.expira - Date.now() < 60000) {
+    try {
+      authGuardar(await authPedir('refresh_token', { refresh_token: _auth.refresh_token }));
+    } catch (e) {
+      if (e.status >= 400 && e.status < 500) { authLimpar(); return null; }   // login vencido ou revogado
+      throw e;   // sem internet: quem chamou trata
+    }
+  }
+  return _auth.access_token;
+}
+
+async function sb(caminho, opcoes, jaRenovou) {
   opcoes = opcoes || {};
+  const token = opcoes.anonimo ? null : await authToken(false);
   const resp = await fetch(APP_SB_URL + '/rest/v1/' + caminho, {
     method: opcoes.method || 'GET',
-    headers: Object.assign({ apikey: APP_SB_KEY, Authorization: 'Bearer ' + APP_SB_KEY, 'Content-Type': 'application/json' }, opcoes.headers || {}),
+    headers: Object.assign({ apikey: APP_SB_KEY, Authorization: 'Bearer ' + (token || APP_SB_KEY), 'Content-Type': 'application/json' }, opcoes.headers || {}),
     body: opcoes.body ? JSON.stringify(opcoes.body) : undefined
   });
+  if (resp.status === 401 && token && !jaRenovou && (await authToken(true))) return sb(caminho, opcoes, true);
   if (!resp.ok) {
     let msg = 'Erro ' + resp.status;
     try { const d = await resp.json(); msg = d.message || msg; } catch (e) { /* sem corpo */ }
@@ -92,48 +144,71 @@ async function appEntrar(ev) {
   $('login-erro').textContent = '';
   btn.disabled = true; btn.textContent = 'Verificando…';
   try {
-    const gestores = await sb('gestores?select=id,usuario,nome,cargo,role,senha,setores,modulos');
+    // 1. Descobre a conta de login do usuário (o banco não devolve senha nem cadastro)
+    const contas = await sb('rpc/atlas_resolver_login', { method: 'POST', body: { p_usuario: usuario }, anonimo: true });
+    // 2. A senha é conferida pelo login do Supabase, no servidor
     const hash = await sha256Hex(senha);
-    const g = (gestores || []).find((x) => String(x.usuario || '').trim().toLowerCase() === usuario.toLowerCase());
-    const senhaBanco = g ? String(g.senha || '').trim() : '';
-    const ok = g && (senhaBanco === hash || (!/^[a-f0-9]{64}$/.test(senhaBanco) && senhaBanco === senha));
-    if (!ok) throw new Error('Usuário ou senha incorretos.');
-    const admin = g.role === 'admin' || String(g.usuario).toLowerCase() === 'admin';
-    const modulos = arrayDe(g.modulos);
-    if (!admin && modulos.length && !modulos.includes('atestadorh')) {
-      throw new Error('Seu usuário não tem o módulo "Enviar Atestado ao RH" liberado. Peça ao administrador.');
+    let login = null, bloqueado = false;
+    for (const c of (contas || [])) {
+      if (!c || !c.email) continue;
+      try { login = await authPedir('password', { email: c.email, password: hash }); break; }
+      catch (e) { if (e.status === 429) bloqueado = true; }
     }
-    _sessao = {
-      id: g.id, usuario: g.usuario, nome: String(g.nome || g.usuario).trim(), cargo: String(g.cargo || '').trim(),
-      role: admin ? 'admin' : 'gestor', setores: arrayDe(g.setores), digital: await sha256Hex(senhaBanco),
-      ate: Date.now() + APP_SESSAO_DIAS * 864e5
-    };
-    localStorage.setItem(APP_SESSAO_LS, JSON.stringify(_sessao));
+    if (!login) throw new Error(bloqueado ? 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' : 'Usuário ou senha incorretos.');
+    authGuardar(login);
+    const meta = (login.user && login.user.app_metadata) || {};
+    if (meta.atlas_role !== 'admin' && meta.atlas_role !== 'gestor') {
+      authLimpar();
+      throw new Error('O aplicativo é só para a gestão (gestor ou administrador).');
+    }
+    if (meta.trocar_senha) {
+      authLimpar();
+      throw new Error('Sua senha é provisória. Entre primeiro no Atlas Saúde pelo navegador, crie a senha pessoal e depois volte ao aplicativo.');
+    }
+    // 3. Carrega o próprio cadastro de gestor
+    const s = await appCarregarGestor(meta.atlas_id);
+    if (!s) { authLimpar(); throw new Error('Seu usuário não tem o módulo "Enviar Atestado ao RH" liberado, ou o cadastro não foi encontrado.'); }
+    _sessao = s;
     $('login-senha').value = '';
     await appIniciar();
   } catch (e) {
-    $('login-erro').textContent = /fetch|network/i.test(e.message) ? 'Sem conexão com a internet.' : e.message;
+    $('login-erro').textContent = /fetch|network/i.test(e.message) ? 'Sem conexão com a internet.'
+      : /atlas_resolver_login|PGRST202/i.test(e.message) ? 'O banco ainda não foi preparado para o novo login. Avise a Coordenação.'
+      : e.message;
   } finally {
     btn.disabled = false; btn.textContent = 'Entrar';
   }
 }
 
-// Confere se a sessão salva ainda vale (usuário existe e a senha não mudou)
+// Lê o cadastro do gestor logado e monta a sessão do aplicativo (null se não puder usar o app)
+async function appCarregarGestor(id) {
+  if (!id) return null;
+  const r = await sb('gestores?select=id,usuario,nome,cargo,role,setores,modulos&id=eq.' + encodeURIComponent(id));
+  const g = r && r[0];
+  if (!g) return null;
+  const admin = g.role === 'admin' || String(g.usuario).toLowerCase() === 'admin';
+  const modulos = arrayDe(g.modulos);
+  if (!admin && modulos.length && !modulos.includes('atestadorh')) return null;
+  const s = {
+    id: g.id, usuario: g.usuario, nome: String(g.nome || g.usuario).trim(), cargo: String(g.cargo || '').trim(),
+    role: admin ? 'admin' : 'gestor', setores: arrayDe(g.setores),
+    ate: Date.now() + APP_SESSAO_DIAS * 864e5
+  };
+  localStorage.setItem(APP_SESSAO_LS, JSON.stringify(s));
+  return s;
+}
+
+// Confere se a sessão salva ainda vale (login do Supabase ativo e módulo liberado)
 async function appValidarSessao() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(APP_SESSAO_LS) || 'null'); } catch (e) { s = null; }
-  if (!s || !s.id || !s.ate || s.ate < Date.now()) return null;
+  if (!s || !s.id || !s.ate || s.ate < Date.now()) { authLimpar(); return null; }
   try {
-    const r = await sb('gestores?select=id,usuario,nome,cargo,role,senha,setores,modulos&id=eq.' + encodeURIComponent(s.id));
-    const g = r && r[0];
-    if (!g || (await sha256Hex(String(g.senha || '').trim())) !== s.digital) return null;
-    const admin = g.role === 'admin' || String(g.usuario).toLowerCase() === 'admin';
-    const modulos = arrayDe(g.modulos);
-    if (!admin && modulos.length && !modulos.includes('atestadorh')) return null;
-    s.nome = String(g.nome || g.usuario).trim(); s.cargo = String(g.cargo || '').trim();
-    s.role = admin ? 'admin' : 'gestor'; s.setores = arrayDe(g.setores);
-    localStorage.setItem(APP_SESSAO_LS, JSON.stringify(s));
-    return s;
+    if (!(await authToken(false))) return null;   // login vencido ou senha trocada
+    const nova = await appCarregarGestor(s.id);
+    if (nova) nova.ate = s.ate;   // mantém o prazo original da sessão
+    if (nova) localStorage.setItem(APP_SESSAO_LS, JSON.stringify(nova));
+    return nova;
   } catch (e) {
     return s;   // sem internet: mantém a sessão e o envio avisará quando falhar
   }
@@ -142,6 +217,11 @@ async function appValidarSessao() {
 function appSair() {
   if (!confirm('Sair do aplicativo?')) return;
   localStorage.removeItem(APP_SESSAO_LS);
+  // Encerra o login no servidor (sem esperar) e apaga os tokens do aparelho
+  const tk = _auth && _auth.access_token;
+  if (tk) fetch(APP_SB_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: APP_SB_KEY, Authorization: 'Bearer ' + tk } }).catch(() => {});
+  authLimpar();
+  localStorage.removeItem('atlas_app_servidores');
   _sessao = null;
   $('tela-app').hidden = true;
   $('tela-login').hidden = false;
@@ -1330,5 +1410,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   const s = await appValidarSessao();
   carregando('');
   if (s) { _sessao = s; appIniciar(); }
-  else { localStorage.removeItem(APP_SESSAO_LS); $('tela-login').hidden = false; }
+  else { localStorage.removeItem(APP_SESSAO_LS); authLimpar(); $('tela-login').hidden = false; }
 });
