@@ -474,7 +474,11 @@ function ouvZapAbrir() {
   const url = celular
     ? 'https://wa.me/?text=' + encodeURIComponent(texto)
     : 'https://web.whatsapp.com/send?text=' + encodeURIComponent(texto);
-  const w = window.open(url, '_blank', 'noopener');
-  if (w) { w.opener = null; ouvZapFechar(); }
-  else toastMsg('O navegador bloqueou a janela. Libere os pop-ups deste site.', 'warning');
+  // Abre a aba vazia primeiro: com 'noopener' o window.open devolve null mesmo quando
+  // a aba abre, e o aviso de janela bloqueada aparecia sempre.
+  const w = window.open('', '_blank');
+  if (!w) return toastMsg('O navegador bloqueou a janela. Libere os pop-ups deste site.', 'warning');
+  try { w.opener = null; } catch (e) { /* sem acesso, segue */ }
+  w.location.replace(url);
+  ouvZapFechar();
 }
