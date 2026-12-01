@@ -1154,7 +1154,8 @@ async function docRenderPublico(tipo, token) {
   let doc = docLista(tipo).find(o => o.token === token);
   if (!doc) {
     try {
-      const { data } = await supabaseClient.from(tipo === 'ofi' ? 'oficios' : 'notificacoes').select('*').eq('token', token).single();
+      // Com o banco fechado, o link público lê só aquele documento por uma função do banco.
+      const { data } = await supabaseClient.rpc(tipo === 'ofi' ? 'atlas_oficio_publico' : 'atlas_notificacao_publica', { p_token: token });
       if (data) doc = normalizarCamposObjeto(data);
     } catch (e) { console.warn('Erro ao buscar documento público:', e); }
   }
@@ -1198,7 +1199,7 @@ function renderOficioPublico(token) { return docRenderPublico('ofi', token); }
 function renderNotificacaoPublico(token) { return docRenderPublico('ntf', token); }
 
 // ===================== MODO PÚBLICO: APENAS GERADOR DE OFÍCIOS =====================
-// Acesso via ?modulo=oficios (sem login). Oculta os demais módulos e carrega os dados da nuvem.
+// Acesso via ?modulo=oficios (exige login da gestão). Oculta os demais módulos e carrega os dados da nuvem.
 async function renderOficiosPublico() {
   _oficiosModoPublico = true;
   const appContainer = document.querySelector('.app-container');
