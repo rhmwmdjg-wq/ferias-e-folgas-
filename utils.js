@@ -18,7 +18,7 @@ function showTab(tab) {
   if (tab === 'servidores') { renderTabela(); atualizarSelectsSetores(); }
   if (tab === 'config') renderConfig();
   if (tab === 'gestores') { renderGestores(); popularSetoresGestor(); popularModulosGestor(); }
-  if (tab === 'ferias') renderProgramacoes(), popularSelectServidor();
+  if (tab === 'ferias') { renderProgramacoes(); popularSelectServidor(); if (typeof popularSelectConflitosSetor === 'function') { popularSelectConflitosSetor(); renderAuditoriaConflitosFerias(); } }
   if (tab === 'calendario') iniciarCalendario();
   if (tab === 'relatorio') renderRelatorio(), popularSelectRelatorio();
   if (tab === 'presenca') atualizarSelectsSetores();
@@ -36,15 +36,22 @@ function showTab(tab) {
   if (tab === 'pontomensal' && typeof pmIniciar === 'function') pmIniciar();
   if (tab === 'protocolo') { renderProtocolos(); }
   if (tab === 'oficios') { carregarNovoOficio(); renderHistoricoOficios(); }
+  if (tab === 'sistemas' && typeof renderSistemasParceiros === 'function') renderSistemasParceiros();
+  if (tab === 'atestadorh' && typeof renderAtestadoRH === 'function') renderAtestadoRH();
+  if (tab === 'ouvidoria' && typeof renderOuvidoria === 'function') renderOuvidoria();
+  if (tab === 'iagestao' && typeof renderIaGestao === 'function') renderIaGestao();
   if (tab === 'notificacoes') { carregarNovaNotificacao(); renderHistoricoNotificacoes(); }
   currentPage = 1;
 }
 
-function sairSistema() {
+async function sairSistema() {
   if (confirm('Deseja realmente sair do sistema?')) {
     teardownRealtime();
+    try { await supabaseClient.auth.signOut(); } catch (e) { /* segue mesmo offline */ }
     sessionStorage.removeItem('ferias_sessao');
-    verificarSessao();
+    // Remove os dados pessoais deste navegador e recarrega (limpa também a memória da página).
+    if (typeof limparCacheLocal === 'function') limparCacheLocal();
+    location.reload();
   }
 }
 
@@ -116,7 +123,8 @@ function addDays(dataStr, dias) {
 
 function popularSelectFerias(setor) {
   const sel = document.getElementById('fp-servidor'); if (!sel) return;
-  const lista = getServidoresAcessiveis().filter(s => !setor || s.setor === setor);
+  // Programação de férias: apenas servidores efetivos (regra do município)
+  const lista = getServidoresAcessiveis().filter(s => String(s.vinculo || '').toLowerCase() !== 'contratado' && (!setor || s.setor === setor));
   sel.innerHTML = '<option value="">Selecione...</option>' + lista.map(s => `<option value="${s.id}">${s.nome} (Mat. ${s.matricula})</option>`).join('');
 }
 

@@ -221,7 +221,7 @@
             <button class="btn btn-primary" onclick="MX.baixarBackupJSON()">💾 Baixar backup completo (.json)</button>
             <button class="btn btn-success" onclick="MX.exportarTudoExcel()">📊 Exportar tudo para Excel</button>
           </div>
-          <div class="mx-note warn" style="margin:0">O arquivo .json contém <strong>todos</strong> os dados, inclusive senhas de acesso. Guarde-o em local seguro (pen drive ou pasta protegida) e não envie por WhatsApp/e-mail. A planilha Excel não inclui senhas.</div>
+          <div class="mx-note warn" style="margin:0">O arquivo .json contém <strong>todos</strong> os dados pessoais dos servidores. Guarde-o em local seguro (pen drive ou pasta protegida) e não envie por WhatsApp/e-mail. A planilha Excel não inclui senhas.</div>
         </div>
         <div class="card">
           <h3><span class="icon">♻️</span> Restaurar backup</h3>
@@ -579,6 +579,7 @@
     if (pode('bancohoras')) acoes.push('<button class="btn btn-ghost btn-sm" onclick="MX.fichaAcao(\'bh\')">⏱️ Banco de horas</button>');
     if (pode('emitir-aut')) acoes.push('<button class="btn btn-primary btn-sm" onclick="MX.fichaAcao(\'aut\')">📄 Emitir autorização</button>');
     if (s.telefone) acoes.push('<a class="btn btn-success btn-sm" href="' + waLink(s.telefone, 'Olá, ' + s.nome.split(' ')[0] + '!') + '" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>');
+    if (pode('iagestao') && typeof iaAbrir === 'function') acoes.push('<button class="btn btn-ghost btn-sm" onclick="MX.fichaAcao(\'ia\')">🤖 Perguntar à IA</button>');
     acoes.push('<button class="btn btn-ghost btn-sm" onclick="MX.imprimirFicha()" style="margin-left:auto">🖨️ Imprimir ficha</button>');
 
     document.getElementById('mx-ficha').innerHTML = `
@@ -718,6 +719,7 @@
     fecharFicha();
     const setSel = (selId, val) => { const el = document.getElementById(selId); if (el && Array.from(el.options).some(o => o.value === val)) { el.value = val; el.dispatchEvent(new Event('change')); } };
     if (acao === 'editar') { showTab('servidores'); setTimeout(() => editarServidor(id), 60); }
+    if (acao === 'ia' && typeof iaAbrir === 'function') iaAbrir('servidor', { srv: id });
     if (acao === 'ferias') { showTab('ferias'); setTimeout(() => { const f = document.getElementById('fp-filtro-setor'); if (f) { f.value = ''; f.dispatchEvent(new Event('change')); } setSel('fp-servidor', id); }, 80); }
     if (acao === 'folgas') {
       showTab('folgas');
@@ -1007,6 +1009,32 @@
       secs.push({ id: 'cad', titulo: 'Cadastros incompletos', ico: '🪪', cor: '#94a4c0', padraoFechado: true, itens: inc.map(x => ({
         sev: 'info', titulo: x.s.nome, sub: 'Falta: ' + x.falta.join(', ') + ' · ' + (x.s.setor || ''),
         acoes: [btnFicha(x.s.id), { label: '✏️ Completar', cls: 'btn-ghost', on: "showTab('servidores');setTimeout(function(){editarServidor('" + jsArg(x.s.id) + "')},60)" }]
+      })) });
+    }
+
+    // Ofícios com prazo de resposta e notificações aguardando ciência
+    if (tabVisivel('oficios') && typeof docLista === 'function') {
+      const abertos = safe(() => docLista('ofi'), []).filter(o => {
+        const x = o.extras || {};
+        return x.prazoResposta && !x.cancelado && x.status !== 'respondido' && x.status !== 'arquivado' && diffDays(x.prazoResposta) <= 5;
+      }).sort((a, b) => String(a.extras.prazoResposta).localeCompare(String(b.extras.prazoResposta)));
+      secs.push({ id: 'ofi-prazo', titulo: 'Ofícios aguardando resposta', ico: '📜', cor: '#4d8bff', itens: abertos.map(o => {
+        const d = diffDays(o.extras.prazoResposta);
+        return { sev: d < 0 ? 'bad' : d <= 2 ? 'warn' : 'info', titulo: o.codigo + ' — ' + (o.destinatario || 'sem destinatário'),
+          sub: (d < 0 ? 'Prazo vencido há ' + (-d) + ' dia(s)' : d === 0 ? 'Prazo vence HOJE' : 'Prazo vence em ' + d + ' dia(s)') + ' (' + fd(o.extras.prazoResposta) + ') · ' + (o.assunto || ''),
+          acoes: [{ label: '📜 Abrir', cls: 'btn-ghost', on: "showTab('oficios');setTimeout(function(){docEditar('ofi','" + jsArg(o.id) + "')},80)" },
+            { label: '✅ Respondido', cls: 'btn-primary', on: "docMudarSituacao('ofi','" + jsArg(o.id) + "','respondido').then(function(){MX.renderPendencias()})" }] };
+      }) });
+    }
+    if (tabVisivel('notificacoes') && typeof docLista === 'function') {
+      const semCiencia = safe(() => docLista('ntf'), []).filter(o => {
+        const x = o.extras || {};
+        return !x.cancelado && (!x.status || x.status === 'emitido') && o.criadoEm && diffDays(String(o.criadoEm).slice(0, 10)) <= -7;
+      });
+      secs.push({ id: 'ntf-ciencia', titulo: 'Notificações sem ciência registrada', ico: '⚠️', cor: '#f5b52e', padraoFechado: true, itens: semCiencia.map(o => ({
+        sev: 'info', titulo: o.codigo + ' — ' + (o.destinatario || 'sem destinatário'),
+        sub: 'Emitida em ' + fd(String(o.criadoEm).slice(0, 10)) + ' · ' + (o.assunto || '') + ' — registre a ciência (ou a recusa) no histórico.',
+        acoes: [{ label: '⚠️ Abrir', cls: 'btn-ghost', on: "showTab('notificacoes')" }]
       })) });
     }
 
