@@ -259,6 +259,9 @@ async function verificarSessao() {
     // Senha provisória/antiga: obriga a troca antes de usar o sistema.
     if (sbSession && sbSession.user && sbSession.user.app_metadata && sbSession.user.app_metadata.trocar_senha) {
       abrirModalAlterarSenha(true);
+    } else if (window.Novidades) {
+      // Versão nova desde a última vez: mostra a janela de novidades.
+      Novidades.verificar();
     }
 
   } else {

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'ferias-gestao-v10';
+importScripts('versao.js'); // define ATLAS_VERSAO
+const CACHE_NAME = 'ferias-gestao-v' + ATLAS_VERSAO;
 const ASSETS_TO_CACHE = [
   'index.html.html',
   'manifest.json',

@@ -1873,10 +1873,13 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
         <button type="button" class="ux-menu-item" onclick="UX.fecharMenuUsuario();abrirModalAlterarSenha()">
           <i class="fa-solid fa-key" aria-hidden="true"></i> Trocar senha
         </button>
+        <button type="button" class="ux-menu-item" onclick="UX.fecharMenuUsuario();Novidades.mostrarTudo()">
+          <i class="fa-solid fa-gift" aria-hidden="true"></i> Novidades
+        </button>
         <button type="button" class="ux-menu-item ux-danger" onclick="UX.fecharMenuUsuario();sairSistema()">
           <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sair do sistema
         </button>
-        <div class="status-dot" style="padding:2px 10px">v2.2</div>
+        <div class="status-dot" style="padding:2px 10px" data-atlas-versao>v2.4.0</div>
       </div>
       <button type="button" class="ux-user-btn" id="ux-user-btn" aria-haspopup="true" aria-expanded="false" aria-controls="ux-user-menu" onclick="UX.alternarMenuUsuario()" title="Conta, tema e sincronização">
         <i class="fa-solid fa-circle-user" aria-hidden="true"></i>
@@ -9214,6 +9217,8 @@ async function dsAssinarPades() {
 </div> <!-- close app-container -->
 
 <!-- Melhorias v2.2: busca global, menu recolhível, Ficha 360°, Saldos, Pendências, Backup -->
+<script src="versao.js"></script>
+<script src="novidades.js"></script>
 <script src="melhorias.js"></script>
 <script src="usabilidade.js"></script>
 
