@@ -361,3 +361,19 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, .tab-btn:f
 }
 .doc-ctl:focus { outline: none; border-color: var(--primary); }
 select.doc-ctl option { background: var(--card2, #16203a); color: var(--text); }
+
+/* ===== Listas de cadastros recolhíveis (Gerador de Ofícios) ===== */
+.cad-lista { margin-top: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.cad-lista > summary {
+  cursor: pointer; list-style: none; padding: 8px 10px;
+  font-size: .74rem; font-weight: 600; color: var(--muted);
+  display: flex; align-items: center; gap: 6px; user-select: none;
+}
+.cad-lista > summary::-webkit-details-marker { display: none; }
+.cad-lista > summary::before { content: '▸'; font-size: .8rem; transition: transform .15s ease; }
+.cad-lista[open] > summary::before { transform: rotate(90deg); }
+.cad-lista > summary:hover { color: var(--text); }
+.cad-lista .cad-count { font-weight: 700; color: var(--primary); }
+.cad-lista-corpo { padding: 0 10px 10px; }
+.cad-lista-corpo .cad-filtro { width: 100%; margin-bottom: 8px; }
+.cad-lista-itens { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }

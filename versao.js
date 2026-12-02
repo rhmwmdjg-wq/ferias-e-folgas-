@@ -9,9 +9,17 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.4.0';
+var ATLAS_VERSAO = '2.4.1';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.4.1',
+    data: '02/12/2026',
+    itens: [
+      'No Gerador de Ofícios, as listas de destinatários, emissores e e-mails cadastrados agora ficam recolhidas: a tela não estica mais.',
+      'Cada lista mostra quantos itens tem e abre com um clique, com campo para filtrar pelo nome.'
+    ]
+  },
   {
     versao: '2.4.0',
     data: '01/12/2026',

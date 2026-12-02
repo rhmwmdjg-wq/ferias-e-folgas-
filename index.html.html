@@ -3876,7 +3876,13 @@ Coordenação de RH
         </div>
         <button class="btn btn-primary btn-sm" onclick="salvarCadastroDestinatario()">💾 Salvar Destinatário</button>
         <button class="btn btn-ghost btn-sm" id="dest-cad-cancelar" style="display:none" onclick="cancelarEdicaoDestinatario()">Cancelar edição</button>
-        <div id="lista-destinatarios-cadastro" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        <details class="cad-lista">
+          <summary>Destinatários cadastrados <span class="cad-count" id="cnt-destinatarios">(0)</span></summary>
+          <div class="cad-lista-corpo">
+            <input class="doc-ctl cad-filtro" id="filtro-destinatarios" placeholder="🔍 Filtrar nesta lista..." oninput="filtrarListaCadastro('lista-destinatarios-cadastro', this.value)">
+            <div id="lista-destinatarios-cadastro" class="cad-lista-itens"></div>
+          </div>
+        </details>
       </div>
 
       <!-- Emissores -->
@@ -3891,7 +3897,13 @@ Coordenação de RH
           <input id="emi-cad-cargo" placeholder="Ex: Coordenadora da Atenção Primária à Saúde">
         </div>
         <button class="btn btn-primary btn-sm" onclick="salvarCadastroEmissor()">💾 Salvar Emissor</button>
-        <div id="lista-emissores-cadastro" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        <details class="cad-lista">
+          <summary>Emissores cadastrados <span class="cad-count" id="cnt-emissores">(0)</span></summary>
+          <div class="cad-lista-corpo">
+            <input class="doc-ctl cad-filtro" id="filtro-emissores" placeholder="🔍 Filtrar nesta lista..." oninput="filtrarListaCadastro('lista-emissores-cadastro', this.value)">
+            <div id="lista-emissores-cadastro" class="cad-lista-itens"></div>
+          </div>
+        </details>
       </div>
 
       <!-- E-mails -->
@@ -3907,7 +3919,13 @@ Coordenação de RH
         </div>
         <button class="btn btn-primary btn-sm" onclick="salvarCadastroEmail()">💾 Salvar E-mail</button>
         <div style="font-size:.68rem;color:var(--muted);margin-top:6px">Na hora de enviar, você marca um ou vários destes e-mails.</div>
-        <div id="lista-emails-cadastro" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        <details class="cad-lista">
+          <summary>E-mails cadastrados <span class="cad-count" id="cnt-emails">(0)</span></summary>
+          <div class="cad-lista-corpo">
+            <input class="doc-ctl cad-filtro" id="filtro-emails" placeholder="🔍 Filtrar nesta lista..." oninput="filtrarListaCadastro('lista-emails-cadastro', this.value)">
+            <div id="lista-emails-cadastro" class="cad-lista-itens"></div>
+          </div>
+        </details>
       </div>
     </div>
   </div>

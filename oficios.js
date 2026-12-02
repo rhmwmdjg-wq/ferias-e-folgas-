@@ -990,6 +990,48 @@ function renderCadastrosOficio() {
     contMail.innerHTML = lista.length ? lista.map(m => item(esc(m.nome), esc(m.email),
       `<button class="btn btn-danger btn-sm" onclick="excluirEmailCadastro('${esc(m.id)}')" title="Excluir">🗑️</button>`)).join('') : vazio('Nenhum e-mail cadastrado. Cadastre aqui e escolha um ou vários na hora de enviar.');
   }
+
+  // Contadores das listas recolhíveis
+  const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = '(' + n + ')'; };
+  try { setCnt('cnt-destinatarios', DB.destinatarios().length); } catch (e) {}
+  try { setCnt('cnt-emissores', DB.emissores().length); } catch (e) {}
+  try { setCnt('cnt-emails', ofiEmails().length); } catch (e) {}
+
+  // Reaplica o filtro digitado, se houver
+  [['filtro-destinatarios', 'lista-destinatarios-cadastro'],
+   ['filtro-emissores', 'lista-emissores-cadastro'],
+   ['filtro-emails', 'lista-emails-cadastro']].forEach(function (par) {
+    var f = document.getElementById(par[0]);
+    if (f && f.value.trim()) filtrarListaCadastro(par[1], f.value);
+  });
+}
+
+// Filtra os itens de uma lista de cadastro pelo texto digitado
+function filtrarListaCadastro(listaId, termo) {
+  const cont = document.getElementById(listaId);
+  if (!cont) return;
+  const q = (termo || '').trim().toLowerCase();
+  let visiveis = 0;
+  Array.from(cont.children).forEach(function (el) {
+    if (el.classList && el.classList.contains('cad-sem-resultado')) return;
+    if (!el.dataset.dispOrig) el.dataset.dispOrig = el.style.display || 'block';
+    const ok = !q || (el.textContent || '').toLowerCase().indexOf(q) !== -1;
+    el.style.display = ok ? el.dataset.dispOrig : 'none';
+    if (ok) visiveis++;
+  });
+  let aviso = cont.querySelector('.cad-sem-resultado');
+  if (q && visiveis === 0) {
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.className = 'cad-sem-resultado';
+      aviso.style.cssText = 'font-size:.74rem;color:var(--muted);';
+      cont.appendChild(aviso);
+    }
+    aviso.textContent = 'Nenhum resultado para "' + termo + '".';
+    aviso.style.display = 'block';
+  } else if (aviso) {
+    aviso.style.display = 'none';
+  }
 }
 
 // ===================== MODELOS DE OFÍCIO =====================
