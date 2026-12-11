@@ -461,12 +461,9 @@ const DB = {
     if (idx >= 0) _remoteData.autorizacoes[idx] = obj;
     else _remoteData.autorizacoes.push(obj);
     localStorage.setItem('srv_autorizacoes', JSON.stringify(_remoteData.autorizacoes));
-    try {
-      const { error } = await supabaseClient.from('autorizacoes').upsert(obj);
-      if (error) saveToSyncQueue('autorizacoes', obj);
-    } catch (e) {
-      saveToSyncQueue('autorizacoes', obj);
-    }
+    // Usa o mesmo caminho das outras tabelas: ignora coluna ausente em vez de
+    // perder o registro, e AVISA na tela quando a nuvem recusar (antes falhava calado).
+    await salvarComFila('autorizacoes', obj, 'Autorização de férias');
   },
   deleteAutorizacao: async (id) => {
     _remoteData.autorizacoes = _remoteData.autorizacoes.filter(a => a.id !== id);

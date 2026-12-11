@@ -146,7 +146,8 @@ function renderProgramacoes() {
       '<div style="margin-top:4px">' + periodosHtml + '</div></div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0">' +
       '<span class="tag ' + cls + '">' + sit + '</span>' +
-      (autorizado ? '' : '<button class="btn btn-primary btn-sm" onclick="abrirModalAutorizacao(\'' + p0.srvId + '\',\'' + primeiro.inicio + '\',\'' + (primeiro.fim || '') + '\',\'' + p0.tipo + '\',\'' + (p0.periodo || '') + '\')">📄 Autorizar</button>') +
+      (autorizado ? '' : '<button class="btn btn-primary btn-sm" onclick="abrirModalAutorizacao(\'' + p0.srvId + '\',\'' + primeiro.inicio + '\',\'' + (primeiro.fim || '') + '\',\'' + p0.tipo + '\',\'' + (p0.periodo || '') + '\')">📄 Autorizar</button>' +
+        '<button class="btn btn-success btn-sm" title="A autorização já foi emitida fora do sistema" onclick="MX.marcarAutorizada(\'' + p0.id + '\')">✅ Já emitida</button>') +
       '</div></div>';
   }).join('');
 }

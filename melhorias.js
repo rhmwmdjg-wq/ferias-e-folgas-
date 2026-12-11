@@ -936,6 +936,7 @@
         const s = mapa.get(p.srvId); const d = diffDays(p.inicio);
         const acoes = [btnFicha(s.id)];
         if (tabVisivel('emitir-aut')) acoes.push({ label: '📄 Emitir', cls: 'btn-primary', on: "abrirModalAutorizacao('" + jsArg(s.id) + "','" + p.inicio + "','" + p.fim + "','" + jsArg(p.tipo) + "','" + jsArg(p.periodo || '') + "')" });
+        acoes.push({ label: '✅ Já emitida', cls: 'btn-success', on: "MX.marcarAutorizada('" + jsArg(p.id) + "')" });
         if (typeof prepararWhatsApp === 'function') acoes.push({ label: '💬 Avisar', cls: 'btn-ghost', on: "prepararWhatsApp('" + jsArg(s.id) + "','" + jsArg(p.id) + "')" });
         return { sev: d <= 7 ? 'bad' : d <= 15 ? 'warn' : 'info', titulo: s.nome, sub: 'Férias ' + (p.tipo === 'premio' ? 'prêmio' : 'anuais') + ' de ' + fd(p.inicio) + ' a ' + fd(p.fim) + ' · ' + (d === 0 ? 'começa HOJE' : 'começa em ' + d + ' dia(s)') + ' · ' + (s.setor || ''), acoes };
       }) });
@@ -1093,7 +1094,7 @@
   // ----- Ação em lote: selecionar várias pendências e resolver de uma vez -----
   let _pendMapa = {}, _pendSecoes = [];
   const _pendSel = new Set();
-  const LOTE_DIRETO = ['Dar baixa'];                       // executa tudo de uma vez
+  const LOTE_DIRETO = ['Dar baixa', 'Já emitida'];          // executa tudo de uma vez
   const LOTE_SEQUENCIA = ['Emitir', 'Avisar', 'Parabenizar']; // abre um por vez, com "Próximo"
   const rotuloLimpo = l => String(l || '').replace(/^[^A-Za-zÀ-ÿ]+/, '').trim();
   function acoesLote(it) {
@@ -1139,7 +1140,9 @@
     if (!alvo.length) return;
     if (LOTE_DIRETO.includes(rotulo)) {
       if (!confirm(rotulo + ' em ' + alvo.length + ' item(ns) selecionado(s)?')) return;
+      MX._emLote = true;
       alvo.forEach(x => { rodar(x.a); _pendSel.delete(x.k); });
+      MX._emLote = false;
       toast('✅ ' + rotulo + ': ' + alvo.length + ' item(ns) concluído(s).', 'success');
       setTimeout(renderPendencias, 150);
       return;
@@ -1182,6 +1185,30 @@
     LS.set('mx_pend_secoes', st); renderPendencias();
   };
   MX.pendTudo = function (id) { _pendMostrarTudo[id] = true; renderPendencias(); };
+  // Registra que a autorização de férias já foi emitida fora do sistema (em papel,
+  // por outro servidor ou antes do sistema existir), sem precisar reemitir o documento.
+  MX.marcarAutorizada = async function (progId) {
+    const programacoes = DB.programacoes();
+    const prog = programacoes.find(x => x.id === progId);
+    if (!prog) { toast('Programação não encontrada.', 'error'); return; }
+    if (prog.autorizado) { toast('Esta programação já está marcada como autorizada.', 'info'); return; }
+    const srv = DB.servidores().find(x => x.id === prog.srvId) || {};
+    if (!MX._emLote && !confirm('Registrar que a autorização de férias de ' + (srv.nome || 'servidor(a)') +
+      ' (' + fd(prog.inicio) + ' a ' + fd(prog.fim) + ') já foi emitida?\n\n' +
+      'O período passa a valer como autorizado no mapa de ausências e sai da Central de Pendências. ' +
+      'Nenhum documento será gerado — use "Emitir" se ainda precisar do papel.')) return;
+    const quem = (typeof getAssinanteAtual === 'function' ? (getAssinanteAtual() || {}).nome : '') || 'Registro manual';
+    prog.autorizado = true;
+    prog.autorizadoEm = new Date().toISOString();
+    prog.autorizadoPor = quem;
+    prog.autorizadoManual = true;
+    prog.obs = (prog.obs ? prog.obs + ' ' : '') + '[Autorização emitida fora do sistema — registrada por ' + quem + ' em ' + fd(hojeISO()) + ']';
+    await DB.saveProgramacoes(programacoes);
+    safe(() => DB.saveLog('Programação', 'Registrou autorização já emitida (sem gerar documento) para ' + (srv.nome || '') + ': ' + fd(prog.inicio) + ' a ' + fd(prog.fim), 'programacoes', prog.id));
+    if (!MX._emLote) toast('✅ Registrado como autorizada.', 'success');
+    safe(() => { if (typeof renderDashboard === 'function') renderDashboard(); });
+    setTimeout(renderPendencias, 120);
+  };
   MX.darBaixa = function (progId) {
     if (typeof avancarStatusProg === 'function') { avancarStatusProg(progId); setTimeout(renderPendencias, 100); }
   };
