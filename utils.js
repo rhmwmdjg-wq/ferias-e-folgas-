@@ -176,6 +176,7 @@ function atualizarSelectsSetores() {
   popularSelectRelatorio();
 }
 
+function abrirModal(id) { const el = document.getElementById(id); if (el) el.classList.add('open'); }
 function fecharModal(id) { document.getElementById(id).classList.remove('open'); }
 
 function popularSelects() {
