@@ -84,8 +84,9 @@ begin
    limit 1;
 
   if v_srv_id is null then
+    -- Devolve o aviso em vez de "raise": assim a tentativa fica gravada (o raise desfaria o insert).
     insert into public.atlas_primeiro_acesso_tentativas (matricula, sucesso) values (v_mat, false);
-    raise exception 'Os dados não conferem com o cadastro. Confira ou procure a Coordenação.';
+    return 'Os dados não conferem com o cadastro. Confira ou procure a Coordenação.';
   end if;
 
   select u.raw_app_meta_data, true into v_meta, v_existe
@@ -94,7 +95,7 @@ begin
 
   if coalesce(v_existe, false) and coalesce(v_meta ->> 'trocar_senha', 'false') <> 'true' then
     insert into public.atlas_primeiro_acesso_tentativas (matricula, sucesso) values (v_mat, false);
-    raise exception 'Você já tem senha pessoal. Entre com ela ou peça à Coordenação para redefinir.';
+    return 'Você já tem senha pessoal. Entre com ela ou peça à Coordenação para redefinir.';
   end if;
 
   perform public.atlas__upsert_login('servidores', v_srv_id, p_senha_hash, false);

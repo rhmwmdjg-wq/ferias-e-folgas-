@@ -176,7 +176,8 @@ async function psPrimeiroAcesso(ev) {
   const btn = $('btn-primeiro'); btn.disabled = true; btn.textContent = 'Conferindo…';
   try {
     const hash = await sha256(s1);
-    const { error } = await sb.rpc('atlas_primeiro_acesso', { p_matricula: mat, p_cpf: cpf, p_nascimento: nasc, p_senha_hash: hash });
+    const { data: resp, error } = await sb.rpc('atlas_primeiro_acesso', { p_matricula: mat, p_cpf: cpf, p_nascimento: nasc, p_senha_hash: hash });
+    if (!error && resp !== 'ok') { erro.textContent = resp || 'Não foi possível concluir.'; return; }
     if (error) {
       const naoPronto = error.code === 'PGRST202' || /atlas_primeiro_acesso/.test(error.message || '');
       erro.textContent = naoPronto ? 'O primeiro acesso ainda não foi liberado. Procure a Coordenação.' : (error.message || 'Não foi possível concluir.');
