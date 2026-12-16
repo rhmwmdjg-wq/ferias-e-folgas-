@@ -58,3 +58,18 @@ o banco volta a ficar exposto até a Parte B ser rodada de novo.
 - Os arquivos já enviados (logos, fotos, PDFs de veículos) seguem acessíveis
   para quem tiver o link direto do arquivo.
 - A senha de "reabrir ponto" continua escrita no código da página.
+
+## Parte E — Portal do Servidor (`E_portal_do_servidor.sql`)
+
+Rodar uma vez no Supabase > SQL Editor (pode repetir sem problema). Libera:
+
+- **Primeiro acesso** no portal: o servidor confirma matrícula + CPF + data de
+  nascimento e cria a própria senha. Só funciona para quem ainda não tem senha
+  pessoal. Limite de 5 tentativas por matrícula por hora.
+- O servidor passa a ver as **próprias autorizações de férias** no portal.
+- O banco só aceita **pedido de férias de servidor efetivo** (folga, todos).
+
+Antes de rodar, o portal já funciona para quem tem senha (login, saldos,
+pedidos); só o primeiro acesso e as autorizações ficam esperando esta parte.
+As tentativas de primeiro acesso ficam na tabela
+`atlas_primeiro_acesso_tentativas` (a gestão pode consultar).

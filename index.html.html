@@ -1664,7 +1664,8 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
       <div style="margin-top:20px;padding:12px;background:var(--primary-dim);border-radius:8px;font-size:.78rem;color:var(--text-mid);display:flex;gap:10px;border:1px solid rgba(79,125,255,0.2)">
         <i class="fa-solid fa-info-circle" style="color:var(--primary);margin-top:2px"></i>
         <div style="line-height:1.4">
-          <strong>Servidores:</strong> Use sua <u>matrícula</u> e senha personalizada (ou a padrão informada pela Coordenação APS).
+          <strong>Servidores:</strong> agora vocês têm um portal próprio para pedir férias e folgas e conferir as horas extras.
+          <a href="servidor.html" style="display:inline-block;margin-top:6px;font-weight:700;color:var(--primary)">👤 Abrir o Portal do Servidor →</a>
         </div>
       </div>
     </div>
@@ -3019,6 +3020,10 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
 <div class="tab-panel" id="panel-solicitacoes">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
     <div class="section-title" style="margin:0">📄 Solicitações de Férias/Folgas</div>
+    <div id="sol-portal-link" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" onclick="portalServidorCopiarLink()" title="Os servidores pedem férias e folgas por este link">🔗 Copiar link do Portal do Servidor</button>
+      <button class="btn btn-ghost btn-sm" onclick="portalServidorWhatsApp()">💬 Enviar pelo WhatsApp</button>
+    </div>
   </div>
 
   <div class="grid-2" id="solicitacoes-container" style="align-items: flex-start">

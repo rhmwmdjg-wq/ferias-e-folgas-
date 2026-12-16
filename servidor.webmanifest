@@ -1,0 +1,12 @@
+{
+  "name": "Portal do Servidor · APS Itacarambi",
+  "short_name": "Portal Servidor",
+  "description": "Férias, folgas e banco de horas do servidor da Atenção Primária de Itacarambi.",
+  "start_url": "servidor.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1d4ed8",
+  "orientation": "portrait-primary",
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
