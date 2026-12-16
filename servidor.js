@@ -107,8 +107,11 @@ async function psAparencia() {
   try {
     const { data } = await sb.rpc('atlas_config_publica');
     (data || []).forEach(c => { if (c && c.chave) ps.cfg[c.chave] = c.valor; });
-    const logo = ps.cfg.img_login || ps.cfg.img_side || ps.cfg.img_esq;
-    if (logo && /^(https:|data:image\/)/.test(logo)) $('logo-login').src = logo;
+    // O valor vem como texto JSON (entre aspas): desembrulha antes de usar.
+    Object.keys(ps.cfg).forEach(k => {
+      const v = ps.cfg[k];
+      if (typeof v === 'string' && v.charAt(0) === '"') { try { ps.cfg[k] = JSON.parse(v); } catch (e) { /* mantém */ } }
+    });
   } catch (e) { /* opcional */ }
 }
 
@@ -589,10 +592,11 @@ function psImprimirAutorizacao(id) {
   let box = $('impressao');
   if (!box) { box = document.createElement('div'); box.id = 'impressao'; document.body.appendChild(box); }
   const per = Array.isArray(a.periodos) ? a.periodos : [];
+  const cab = ps.cfg.img_print && /^(https:|data:image\/)/.test(ps.cfg.img_print) ? ps.cfg.img_print : '';
   const esq = ps.cfg.img_esq && /^(https:|data:image\/)/.test(ps.cfg.img_esq) ? `<img src="${esc(ps.cfg.img_esq)}" style="height:70px">` : '';
   const dir = ps.cfg.img_dir && /^(https:|data:image\/)/.test(ps.cfg.img_dir) ? `<img src="${esc(ps.cfg.img_dir)}" style="height:70px">` : '';
   box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">${esq}<div></div>${dir}</div>
+    ${cab ? `<div style="text-align:center"><img src="${esc(cab)}" style="max-width:100%;max-height:110px"></div>` : `<div style="display:flex;justify-content:space-between;align-items:center">${esq}<div></div>${dir}</div>`}
     <h2>AUTORIZAÇÃO DE FÉRIAS</h2>
     <div style="white-space:pre-wrap">${esc(a.textoAutorizacao || '')}</div>
     <p><b>Servidor(a):</b> ${esc(a.srvNome || ps.srv.nome)} &nbsp; <b>Matrícula:</b> ${esc(a.srvMatricula || ps.srv.matricula)}<br>

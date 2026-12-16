@@ -41,7 +41,7 @@ label.termo { font-size: .78rem; color: var(--suave); }
 /* Login */
 .caixa-login { max-width: 400px; margin: 0 auto; padding: calc(40px + var(--topo-seguro)) 22px 40px; text-align: center; }
 .caixa-login form { text-align: left; }
-.logo-login { width: 84px; height: 84px; border-radius: 22px; object-fit: contain; background: #fff; }
+.logo-login { width: auto; height: 110px; max-width: 120px; object-fit: contain; }
 .caixa-login h1 { margin: 12px 0 4px; font-size: 1.5rem; }
 .sub { color: var(--suave); font-size: .9rem; margin: 0 0 10px; }
 .erro { color: var(--perigo); font-size: .88rem; margin-top: 10px; min-height: 1.2em; }
