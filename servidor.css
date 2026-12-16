@@ -149,3 +149,20 @@ div.card-num { cursor: default; }
   #impressao h2 { text-align: center; font-size: 14pt; }
   #impressao .assin { margin-top: 60px; text-align: center; }
 }
+
+/* Alertas, programação e comprovante */
+.alerta { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: .9rem; line-height: 1.4; }
+.alerta .ico { font-size: 1.2rem; line-height: 1; }
+.alerta.aviso-a { background: var(--aviso-clara); border: 1px solid #fcd34d; color: #78350f; }
+.alerta.perigo-a { background: var(--perigo-clara); border: 1px solid #fecaca; color: #7f1d1d; }
+.alerta.info-a { background: var(--primaria-clara); border: 1px solid #bfdbfe; color: #1e3a8a; }
+.alerta .btn { margin-top: 8px; padding: 7px 12px; font-size: .85rem; }
+.aviso ul { margin: 6px 0 0; padding-left: 18px; }
+.ciencia { background: var(--card2); border: 1px solid var(--borda); border-radius: 10px; padding: 10px; font-size: .85rem; }
+.chips { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.chip-prog { text-align: left; background: var(--card2); border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: .88rem; cursor: pointer; color: var(--texto); }
+.chip-prog.ativo { border-color: var(--primaria); background: var(--primaria-clara); }
+.chip-prog small { display: block; color: var(--suave); margin-top: 2px; }
+.tags-alerta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.decisao { margin-top: 8px; font-size: .84rem; background: var(--card2); border-radius: 8px; padding: 8px 10px; }
+.negativo-saldo { color: var(--perigo); font-weight: 700; }

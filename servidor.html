@@ -105,6 +105,7 @@
   <!-- ----- INÍCIO ----- -->
   <main id="painel-inicio" class="painel">
     <div class="ola" id="ola"></div>
+    <div id="alertas-inicio"></div>
     <div class="grade-cards">
       <button class="card-num" onclick="psAba('pedir'); psTipoPedido('folga')">
         <span class="rotulo">Saldo de folgas</span>
@@ -157,6 +158,8 @@
       <div id="pf-aviso" class="aviso" hidden></div>
       <label for="pf-obs">Observação <small>(opcional)</small></label>
       <textarea id="pf-obs" rows="2" maxlength="500" placeholder="Ex.: consulta médica, compromisso familiar…"></textarea>
+      <label class="check ciencia" id="pf-ciencia-box" hidden><input type="checkbox" id="pf-ciencia" onchange="psRenderDiasFolga()">
+        <span>Estou ciente dos alertas acima. O pedido será analisado pela Coordenação e pode ser negado.</span></label>
       <button class="btn btn-sucesso btn-grande" id="btn-enviar-folga">Enviar pedido de folga</button>
     </form>
 
@@ -164,8 +167,9 @@
     <form id="form-ferias" class="cartao" onsubmit="psEnviarFerias(event)" hidden>
       <div id="pfe-bloqueio" class="aviso" hidden></div>
       <div id="pfe-campos">
+        <div id="pfe-programacao"></div>
         <label for="pfe-tipo">Tipo</label>
-        <select id="pfe-tipo">
+        <select id="pfe-tipo" onchange="psAvaliarFerias()">
           <option value="ferias_anual">🌴 Férias anuais (regulamentares)</option>
           <option value="ferias_premio">🏆 Férias-prêmio</option>
         </select>
@@ -177,8 +181,11 @@
         </div>
         <div id="pfe-periodos"></div>
         <div class="dica" id="pfe-regra"></div>
+        <div id="pfe-aviso" class="aviso" hidden></div>
         <label for="pfe-obs">Observação <small>(opcional)</small></label>
         <textarea id="pfe-obs" rows="2" maxlength="500"></textarea>
+        <label class="check ciencia" id="pfe-ciencia-box" hidden><input type="checkbox" id="pfe-ciencia">
+          <span>Estou ciente dos alertas acima. O pedido será analisado pela Coordenação e pode ser negado.</span></label>
         <button class="btn btn-sucesso btn-grande" id="btn-enviar-ferias">Enviar pedido de férias</button>
       </div>
     </form>

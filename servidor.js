@@ -7,15 +7,18 @@
 // - o banco (RLS) entrega a cada servidor apenas os registros dele;
 // - os pedidos são gravados na tabela "solicitacoes" no mesmo formato da tela
 //   Solicitações do Atlas, onde a Coordenação autoriza ou nega.
-// Regras do município aplicadas aqui (e as principais também no banco):
-// - férias só para servidor efetivo;
-// - folga: até o saldo disponível, com 3 dias úteis de antecedência;
-// - férias: 30 dias de antecedência.
+// Regras do município:
+// - férias só para servidor efetivo (também conferido pelo banco);
+// - folga pode ser pedida mesmo sem saldo: se autorizada, o servidor fica com
+//   saldo devedor a compensar;
+// - férias podem ser pedidas fora da programação, com autorização da Coordenação;
+// - prazos do decreto (Configurações > "prazosDecreto"): pedido fora do prazo é
+//   permitido, mas gera alerta, exige ciência do servidor e chega marcado à gestão;
+// - ao autorizar, a Coordenação emite um comprovante em PDF assinado digitalmente
+//   (ICP-Brasil), que o servidor baixa aqui e qualquer pessoa confere pelo QR Code.
 
 const PS_SB_URL = 'https://svzsdaaidmdmyitsrjau.supabase.co';
 const PS_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN2enNkYWFpZG1kbXlpdHNyamF1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzc1NDAsImV4cCI6MjA5MDkxMzU0MH0.g2ZklKFxXzko7mGvgjuXpepACqLmGUBEUJiDoi9GC1Y';
-const PS_ANTECEDENCIA_FOLGA_DIAS_UTEIS = 3;
-const PS_ANTECEDENCIA_FERIAS_DIAS = 30;
 const PS_MANTER_LS = 'atlas_portal_manter';
 
 // Sessão no localStorage ("manter conectado") ou no sessionStorage (fecha ao sair do navegador).
@@ -32,7 +35,7 @@ const sb = supabase.createClient(PS_SB_URL, PS_SB_KEY, {
 
 const ps = {
   srvId: null, srv: null, cfg: {},
-  folgas: [], horas: [], progs: [], pedidos: [], auts: [], autsOk: true,
+  folgas: [], horas: [], progs: [], pedidos: [], auts: [], autsOk: true, prazos: null,
   diasFolga: {}, parcelas: 1, aba: 'inicio'
 };
 
@@ -95,11 +98,6 @@ function diasUteisAte(s) {
   let n = 0; const d = hoje(); const alvo = dt(s);
   while (d < alvo) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
   return n;
-}
-function primeiroDiaFolgaPermitido() {
-  const d = hoje(); let n = 0;
-  while (n < PS_ANTECEDENCIA_FOLGA_DIAS_UTEIS) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
-  return iso(d);
 }
 
 // ===================== APARÊNCIA (sem dados pessoais) =====================
@@ -231,13 +229,14 @@ async function psSair() {
 // ===================== DADOS =====================
 async function psCarregar(avisar) {
   const id = ps.srvId;
-  const [s, f, h, p, q, a] = await Promise.all([
+  const [s, f, h, p, q, a, c] = await Promise.all([
     sb.from('servidores').select('id,matricula,nome,nascimento,admissao,setor,cargo,telefone,vinculo,feriasReg,feriasPrem,foto').eq('id', id).maybeSingle(),
     sb.from('folgas').select('*').eq('srvId', id),
     sb.from('banco_horas').select('*').eq('srvId', id),
     sb.from('programacoes').select('*').eq('srvId', id),
     sb.from('solicitacoes').select('*').eq('srvId', id),
-    sb.from('autorizacoes').select('id,tipoFerias,periodos,tipoParc,dataEmissao,textoAutorizacao,coordenador,coordenadorCargo,srvNome,srvMatricula,srvCargo,srvSetor,srvAdmissao,obs').eq('srvId', id)
+    sb.from('autorizacoes').select('id,tipoFerias,periodos,tipoParc,dataEmissao,textoAutorizacao,coordenador,coordenadorCargo,srvNome,srvMatricula,srvCargo,srvSetor,srvAdmissao,obs').eq('srvId', id),
+    sb.from('configuracoes').select('valor').eq('chave', 'prazosDecreto').maybeSingle()
   ]);
   if (s.error && /JWT|jwt|401/.test(s.error.message || '')) { await psSair(); return; }
   if (!s.data) {
@@ -252,6 +251,9 @@ async function psCarregar(avisar) {
   ps.pedidos = q.data || [];
   ps.autsOk = !a.error;
   ps.auts = a.data || [];
+  let pz = c && c.data ? c.data.valor : null;
+  if (typeof pz === 'string') { try { pz = JSON.parse(pz); } catch (e) { pz = null; } }
+  ps.prazos = pz && typeof pz === 'object' ? pz : null;
   psRenderTudo();
   if (avisar) toast('Dados atualizados.', 'ok');
 }
@@ -298,6 +300,7 @@ function psRenderTudo() {
 function psRenderInicio() {
   const saldo = saldoFolgas();
   const elF = $('c-folgas'); elF.textContent = fmtDias(saldo); elF.className = saldo < 0 ? 'negativo' : '';
+  elF.nextElementSibling.textContent = saldo < 0 ? 'dias de saldo devedor' : 'dias disponíveis';
   const t = totaisHoras();
   const elH = $('c-horas'); elH.textContent = fmtHoras(t.s); elH.className = t.s < 0 ? 'negativo' : '';
   $('c-horas-mini').textContent = `${fmtHoras(t.p)} já pagas`;
@@ -313,6 +316,7 @@ function psRenderInicio() {
     $('c-ferias').textContent = 'Nenhuma férias marcada';
     $('c-ferias-mini').textContent = ehEfetivo() ? 'Toque para ver o histórico' : '';
   }
+  psRenderAlertasInicio();
   const pend = ps.pedidos.filter(p => p.status === 'pendente').length;
   $('c-pendentes').textContent = pend;
   const bd = $('badge-pedidos'); bd.hidden = !pend; bd.textContent = pend;
@@ -325,6 +329,32 @@ function psRenderInicio() {
   ps.pedidos.filter(p => p.status !== 'pendente').forEach(p => mov.push({ quando: p.criadoEm || '', html: itemPedido(p, false) }));
   mov.sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
   $('lista-movimentos').innerHTML = mov.length ? mov.slice(0, 6).map(m => m.html).join('') : '<div class="vazio">Nenhuma movimentação ainda.</div>';
+}
+
+// Avisos do topo: saldo devedor, prazos do decreto para as férias programadas e respostas novas.
+function psRenderAlertasInicio() {
+  const box = $('alertas-inicio'); if (!box) return;
+  const p = prazos(); const out = [];
+  const saldo = saldoFolgas();
+  if (saldo < 0) out.push(alertaHtml('perigo-a', '➖', `Você está com <b>saldo devedor de ${fmtDias(-saldo)} dia(s) de folga</b>, a compensar conforme combinado com a Coordenação.`));
+  if (ehEfetivo()) {
+    programacoesAbertas().forEach(pr => {
+      const prazo = pr.tipo === 'premio' ? p.feriasPremioDias : p.feriasAnualDias;
+      const limite = somaDias(pr.inicio, -prazo);
+      const faltam = diasAte(limite);
+      if (faltam > 20) return;
+      const nome = pr.tipo === 'premio' ? 'férias-prêmio' : 'férias';
+      const txt = faltam < 0
+        ? `Suas ${nome} programadas para <b>${fmtData(pr.inicio)}</b> já passaram do prazo de pedido do ${esc(p.decreto)} (${prazo} dias antes, até ${fmtData(limite)}). Peça agora: o pedido chega à Coordenação com alerta.`
+        : `Peça suas ${nome} programadas para <b>${fmtData(pr.inicio)}</b> até <b>${fmtData(limite)}</b> (${faltam === 0 ? 'hoje' : 'faltam ' + faltam + ' dia(s)'}), conforme o ${esc(p.decreto)}.`;
+      out.push(alertaHtml(faltam < 0 ? 'perigo-a' : 'aviso-a', '⏰', txt + `<br><button class="btn btn-primario" onclick="psAba('pedir'); psTipoPedido('ferias'); psUsarProgramacao('${esc(pr.id)}')">Pedir estas férias</button>`));
+    });
+  }
+  const semana = new Date(Date.now() - 7 * 86400000).toISOString();
+  ps.pedidos.filter(q => q.status === 'autorizado' && q.comprovante && q.comprovante.assinadoEm >= semana).forEach(q => {
+    out.push(alertaHtml('info-a', '📄', `Seu pedido de ${TIPOS_PEDIDO[q.tipo] ? TIPOS_PEDIDO[q.tipo].replace(/^\S+\s/, '').toLowerCase() : 'folga/férias'} foi <b>autorizado</b> e o comprovante assinado está disponível.<br><button class="btn btn-primario" onclick="psBaixarComprovante('${esc(q.id)}')">Baixar comprovante</button>`));
+  });
+  box.innerHTML = out.join('');
 }
 
 function itemFolga(f) {
@@ -353,6 +383,7 @@ function itemHora(r) {
 }
 
 const TIPOS_PEDIDO = { folga: '🏖️ Folga', ferias_anual: '🌴 Férias anuais', ferias_premio: '🏆 Férias-prêmio' };
+const ALERTA_ROTULO = { prazo: '⏰ Fora do prazo', saldo: '➖ Saldo devedor', programacao: '📅 Fora da programação', periodo: '📂 Sem período em aberto' };
 function itemPedido(p, comAcoes) {
   const st = p.status === 'pendente' ? '<span class="tag tag-aviso">AGUARDANDO</span>'
     : p.status === 'autorizado' ? '<span class="tag tag-ok">APROVADO</span>' : '<span class="tag tag-nao">NEGADO</span>';
@@ -367,13 +398,26 @@ function itemPedido(p, comAcoes) {
     if (p.parcelamento) det += ` (${esc(p.parcelamento)})`;
   }
   const obs = String(p.obs || '').replace(/^\[Cobertura:[^\]]*\]\s*/, '');
+  const als = Array.isArray(p.alertas) ? p.alertas : [];
+  const tags = als.length ? `<div class="tags-alerta">${als.map(a => `<span class="tag tag-aviso" title="${esc(a.msg)}">${ALERTA_ROTULO[a.tipo] || '⚠️ Alerta'}</span>`).join('')}</div>` : '';
+  let decisao = '';
+  if (p.status !== 'pendente' && (p.motivoDecisao || p.decididoEm)) {
+    decisao = `<div class="decisao">${p.status === 'negado' ? '❌ Negado' : '✅ Autorizado'}${p.decididoEm ? ' em ' + fmtData(p.decididoEm) : ''}${p.decididoPor ? ' por ' + esc(p.decididoPor) : ''}${p.motivoDecisao ? '<br>“' + esc(p.motivoDecisao) + '”' : ''}</div>`;
+  }
+  let acoes = '';
+  if (comAcoes && p.status === 'pendente') acoes = `<button class="btn btn-perigo" onclick="psCancelarPedido('${esc(p.id)}')">Cancelar pedido</button>`;
+  if (p.status === 'autorizado') {
+    acoes = p.comprovante && p.comprovante.path && !p.comprovante.cancelado
+      ? `<button class="btn btn-primario" onclick="psBaixarComprovante('${esc(p.id)}')">📄 Baixar comprovante assinado</button>`
+      : `<span class="item-sub">🖋️ Comprovante assinado em emissão pela Coordenação.</span>`;
+  }
   return `<div class="item"><div class="item-topo">
       <div><div class="item-titulo">${TIPOS_PEDIDO[p.tipo] || esc(p.tipo)}</div>
       <div class="item-sub">${det}</div>
       ${obs ? `<div class="item-sub">“${esc(obs)}”</div>` : ''}
-      <div class="item-sub">Pedido em ${fmtData(p.criadoEm)}</div></div>
-      ${st}</div>
-      ${comAcoes && p.status === 'pendente' ? `<div class="item-acoes"><button class="btn btn-perigo" onclick="psCancelarPedido('${esc(p.id)}')">Cancelar pedido</button></div>` : ''}
+      <div class="item-sub">Pedido em ${fmtData(p.recebidoEm || p.criadoEm)}</div>${tags}</div>
+      ${st}</div>${decisao}
+      ${acoes ? `<div class="item-acoes">${acoes}</div>` : ''}
     </div>`;
 }
 
@@ -439,21 +483,55 @@ function psAba(nome) {
 function psAbrirMenu() { $('menu').hidden = false; }
 function psFecharMenu() { $('menu').hidden = true; }
 
+// ===================== PRAZOS DO DECRETO =====================
+// Valores das Configurações do Atlas (chave "prazosDecreto"); os padrões abaixo
+// valem só enquanto a configuração não existir.
+function prazos() {
+  const p = ps.prazos || {};
+  return {
+    decreto: p.decreto || 'Decreto Municipal nº 016/2026',
+    folgaDiasUteis: Number(p.folgaDiasUteis) >= 0 ? Number(p.folgaDiasUteis) : 3,
+    feriasAnualDias: Number(p.feriasAnualDias) >= 0 ? Number(p.feriasAnualDias) : 30,
+    feriasPremioDias: Number(p.feriasPremioDias) >= 0 ? Number(p.feriasPremioDias) : 60
+  };
+}
+function primeiroDiaFolgaPermitido() {
+  const d = hoje(); let n = 0; const lim = prazos().folgaDiasUteis;
+  while (n < lim) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
+  return iso(d);
+}
+function prazoFeriasDias(tipo) { const p = prazos(); return tipo === 'ferias_premio' ? p.feriasPremioDias : p.feriasAnualDias; }
+function diasAte(s) { return Math.round((dt(s) - hoje()) / 86400000); }
+
+// Programações de férias ainda não autorizadas e sem pedido em andamento.
+function programacoesAbertas() {
+  const hj = iso(hoje());
+  return ps.progs.filter(p => p.inicio && p.inicio >= hj && !p.autorizado && !p.concluido)
+    .filter(p => !ps.pedidos.some(q => q.tipo !== 'folga' && q.status !== 'negado' && (q.periodos || []).some(x => x.inicio === p.inicio)))
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
+}
+
+function alertaHtml(tipo, ico, html) { return `<div class="alerta ${tipo}"><span class="ico">${ico}</span><div>${html}</div></div>`; }
+
 // ===================== PEDIR FOLGA =====================
 function psRenderPedir() {
+  const p = prazos();
   const saldo = saldoFolgas(); const pend = folgasPendentes();
-  $('pf-saldo').textContent = `${fmtDias(saldo)} dia(s)` + (pend ? ` · ${fmtDias(pend)} já pedido(s) aguardando` : '');
+  $('pf-saldo').innerHTML = (saldo < 0 ? `<span class="negativo-saldo">${fmtDias(saldo)} dia(s) (devedor)</span>` : `${fmtDias(saldo)} dia(s)`)
+    + (pend ? ` · ${fmtDias(pend)} já pedido(s) aguardando` : '');
   const min = primeiroDiaFolgaPermitido();
-  $('pf-data').min = min;
-  $('pf-regra').textContent = `Pedidos com pelo menos ${PS_ANTECEDENCIA_FOLGA_DIAS_UTEIS} dias úteis de antecedência (a partir de ${fmtData(min)}).`;
+  $('pf-data').min = iso(hoje());
+  $('pf-regra').textContent = `${p.decreto}: pedir com ${p.folgaDiasUteis} dia(s) útil(eis) de antecedência (a partir de ${fmtData(min)}). Datas antes disso geram alerta.`;
   psRenderDiasFolga();
 
   const efetivo = ehEfetivo();
   $('pfe-bloqueio').hidden = efetivo;
   $('pfe-campos').hidden = !efetivo;
   if (!efetivo) $('pfe-bloqueio').textContent = 'Pelo portal, o pedido de férias é só para servidores efetivos (regra do município). Fale com a Coordenação.';
-  $('pfe-regra').textContent = `Pedidos com pelo menos ${PS_ANTECEDENCIA_FERIAS_DIAS} dias de antecedência (a partir de ${fmtData(somaDias(iso(hoje()), PS_ANTECEDENCIA_FERIAS_DIAS))}).`;
+  $('pfe-regra').textContent = `${p.decreto}: férias regulamentares com ${p.feriasAnualDias} dias e férias-prêmio com ${p.feriasPremioDias} dias de antecedência.`;
+  psRenderProgramacao();
   if (!$('pfe-periodos').innerHTML) psParcelas(ps.parcelas);
+  psAvaliarFerias();
 }
 
 function psTipoPedido(t) {
@@ -466,16 +544,34 @@ function psTipoPedido(t) {
 function psAddDiaFolga() {
   const v = $('pf-data').value;
   if (!v) return toast('Escolha a data primeiro.', 'erro');
-  if (v < primeiroDiaFolgaPermitido()) return toast(`A folga precisa de ${PS_ANTECEDENCIA_FOLGA_DIAS_UTEIS} dias úteis de antecedência.`, 'erro');
+  if (v < iso(hoje())) return toast('Não dá para pedir folga para um dia que já passou.', 'erro');
   const w = dt(v).getDay();
   if (w === 0 || w === 6) return toast('Esse dia é fim de semana.', 'erro');
   if (ps.diasFolga[v]) return toast('Esse dia já está na lista.', 'erro');
   ps.diasFolga[v] = { peso: 1, turno: 'Integral' };
   $('pf-data').value = '';
+  $('pf-ciencia').checked = false;
   psRenderDiasFolga();
 }
 function psTurno(d, peso, turno) { ps.diasFolga[d] = { peso, turno }; psRenderDiasFolga(); }
 function psRemoverDia(d) { delete ps.diasFolga[d]; psRenderDiasFolga(); }
+
+// Alertas do pedido de folga (prazo do decreto e saldo).
+function alertasFolga() {
+  const p = prazos();
+  const ent = Object.entries(ps.diasFolga);
+  const total = ent.reduce((a, [, o]) => a + o.peso, 0);
+  const disponivel = saldoFolgas() - folgasPendentes();
+  const min = primeiroDiaFolgaPermitido();
+  const al = [];
+  const cedo = ent.map(([d]) => d).filter(d => d < min).sort();
+  if (cedo.length) al.push({ tipo: 'prazo', msg: `Fora do prazo do ${p.decreto}: ${cedo.map(fmtData).join(', ')} com menos de ${p.folgaDiasUteis} dia(s) útil(eis) de antecedência.` });
+  if (total > 0 && total > disponivel) {
+    const dev = total - Math.max(0, disponivel);
+    al.push({ tipo: 'saldo', msg: `Saldo insuficiente: se for autorizado, você ficará devendo ${fmtDias(dev)} dia(s) de folga, a compensar depois.` });
+  }
+  return al;
+}
 
 function psRenderDiasFolga() {
   const ent = Object.entries(ps.diasFolga).sort((a, b) => a[0].localeCompare(b[0]));
@@ -489,78 +585,150 @@ function psRenderDiasFolga() {
       <button type="button" class="remover" onclick="psRemoverDia('${d}')" aria-label="Remover">✕</button></div></div>`;
   }).join('');
   $('pf-total').textContent = fmtDias(total);
-  const disponivel = saldoFolgas() - folgasPendentes();
+  const al = alertasFolga();
   const av = $('pf-aviso');
-  if (total > 0 && total > disponivel) {
-    av.hidden = false;
-    av.textContent = `Seu saldo disponível é de ${fmtDias(Math.max(0, disponivel))} dia(s). Reduza os dias ou converse com a Coordenação.`;
-  } else av.hidden = true;
-  $('btn-enviar-folga').disabled = !total || total > disponivel;
+  av.hidden = !al.length;
+  av.innerHTML = al.length ? '<b>⚠️ Atenção</b><ul>' + al.map(a => `<li>${esc(a.msg)}</li>`).join('') + '</ul>' : '';
+  $('pf-ciencia-box').hidden = !al.length;
+  $('btn-enviar-folga').disabled = !total || (al.length > 0 && !$('pf-ciencia').checked);
 }
 
 async function psEnviarFolga(ev) {
   ev.preventDefault();
   const ent = Object.entries(ps.diasFolga).sort((a, b) => a[0].localeCompare(b[0]));
   if (!ent.length) return toast('Adicione ao menos um dia.', 'erro');
+  const al = alertasFolga();
+  if (al.length && !$('pf-ciencia').checked) return toast('Marque que está ciente dos alertas.', 'erro');
   const itens = ent.map(([data, o]) => ({ data, peso: o.peso, turno: o.peso === 0.5 ? o.turno : 'Integral' }));
   const qtd = itens.reduce((a, d) => a + d.peso, 0);
-  if (qtd > saldoFolgas() - folgasPendentes()) return toast('Pedido maior que o saldo disponível.', 'erro');
   const dados = {
     id: uid(), srvId: ps.srvId, srvNome: ps.srv.nome, tipo: 'folga',
     obs: $('pf-obs').value.trim(), status: 'pendente', criadoEm: new Date().toISOString(),
-    dataItems: itens, qtd, inicio: itens[0].data, fim: itens[itens.length - 1].data
+    dataItems: itens, qtd, inicio: itens[0].data, fim: itens[itens.length - 1].data,
+    alertas: al.length ? al : null
   };
-  await psGravarPedido(dados, 'btn-enviar-folga', () => { ps.diasFolga = {}; $('pf-obs').value = ''; });
+  await psGravarPedido(dados, 'btn-enviar-folga', () => { ps.diasFolga = {}; $('pf-obs').value = ''; $('pf-ciencia').checked = false; });
 }
 
 // ===================== PEDIR FÉRIAS =====================
+function psRenderProgramacao() {
+  const box = $('pfe-programacao');
+  const abertas = programacoesAbertas();
+  if (!abertas.length) {
+    box.innerHTML = '<div class="dica">Você não tem férias programadas em aberto. Pode pedir outra data: o pedido segue para autorização da Coordenação.</div>';
+    return;
+  }
+  box.innerHTML = `<label>Suas férias programadas</label><div class="chips">` +
+    abertas.map(p => `<button type="button" class="chip-prog" data-ini="${esc(p.inicio)}" onclick="psUsarProgramacao('${esc(p.id)}')">
+      ${p.tipo === 'premio' ? '🏆 Férias-prêmio' : '🌴 Férias regulamentares'}: <b>${fmtData(p.inicio)} a ${fmtData(progFim(p))}</b>
+      <small>Toque para pedir nesta data</small></button>`).join('') +
+    `</div><div class="dica">Ou escolha outra data abaixo (fica marcado como “fora da programação”).</div>`;
+}
+
+function psUsarProgramacao(id) {
+  const p = ps.progs.find(x => x.id === id);
+  if (!p) return;
+  $('pfe-tipo').value = p.tipo === 'premio' ? 'ferias_premio' : 'ferias_anual';
+  const dias = Math.round((dt(progFim(p)) - dt(p.inicio)) / 86400000) + 1;
+  psParcelas(dias <= 10 ? 3 : dias <= 15 ? 2 : 1);
+  $('pfe-ini-1').value = p.inicio;
+  psInfoPeriodo(1, dias <= 10 ? 10 : dias <= 15 ? 15 : 30);
+  psAvaliarFerias();
+  toast('Datas da programação preenchidas. Confira e envie.', 'ok');
+}
+
 function psParcelas(n) {
   ps.parcelas = n;
   document.querySelectorAll('#pfe-parc button').forEach(b => b.classList.toggle('ativo', Number(b.dataset.n) === n));
   const dias = n === 1 ? 30 : n === 2 ? 15 : 10;
-  const min = somaDias(iso(hoje()), PS_ANTECEDENCIA_FERIAS_DIAS);
   let html = '';
   for (let i = 1; i <= n; i++) {
     html += `<div class="periodo"><label for="pfe-ini-${i}">${n > 1 ? i + 'º período' : 'Início'} (${dias} dias)</label>
-      <input type="date" id="pfe-ini-${i}" min="${min}" onchange="psInfoPeriodo(${i}, ${dias})">
+      <input type="date" id="pfe-ini-${i}" min="${iso(hoje())}" onchange="psInfoPeriodo(${i}, ${dias}); psAvaliarFerias()">
       <div class="retorno" id="pfe-ret-${i}"></div></div>`;
   }
   $('pfe-periodos').innerHTML = html;
+  psAvaliarFerias();
 }
 function psInfoPeriodo(i, dias) {
   const v = $('pfe-ini-' + i).value;
   $('pfe-ret-' + i).textContent = v ? `Último dia: ${fmtData(somaDias(v, dias - 1))} · Retorno: ${fmtData(somaDias(v, dias))}` : '';
 }
 
+function periodosFerias() {
+  const n = ps.parcelas; const dias = n === 1 ? 30 : n === 2 ? 15 : 10;
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    const el = $('pfe-ini-' + i); const v = el ? el.value : '';
+    if (v) out.push({ num: i, dias, inicio: v, fim: somaDias(v, dias - 1), retorno: somaDias(v, dias) });
+  }
+  return out.sort((a, b) => a.inicio.localeCompare(b.inicio));
+}
+
+// Alertas do pedido de férias (prazo do decreto, programação e períodos em aberto).
+function alertasFerias() {
+  const p = prazos();
+  const tipo = $('pfe-tipo').value;
+  const per = periodosFerias();
+  const al = [];
+  if (!per.length) return al;
+  const prazo = prazoFeriasDias(tipo);
+  const cedo = per.filter(x => diasAte(x.inicio) < prazo);
+  if (cedo.length) al.push({ tipo: 'prazo', msg: `Fora do prazo do ${p.decreto}: ${tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} devem ser pedidas com ${prazo} dias de antecedência (${cedo.map(x => fmtData(x.inicio) + ' está a ' + diasAte(x.inicio) + ' dia(s)').join('; ')}).` });
+  const progTipo = tipo === 'ferias_premio' ? 'premio' : 'anual';
+  const programadas = ps.progs.filter(x => !x.autorizado && x.tipo === progTipo).map(x => x.inicio);
+  const fora = per.filter(x => !programadas.includes(x.inicio));
+  if (fora.length) al.push({ tipo: 'programacao', msg: `Fora da programação de férias: ${fora.map(x => fmtData(x.inicio)).join(', ')} não está na sua programação. Depende de autorização da Coordenação.` });
+  const abertos = Number(tipo === 'ferias_premio' ? ps.srv.feriasPrem : ps.srv.feriasReg) || 0;
+  if (abertos <= 0) al.push({ tipo: 'periodo', msg: `Não consta período de ${tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em aberto no seu cadastro.` });
+  return al;
+}
+
+function psAvaliarFerias() {
+  if (!$('pfe-aviso')) return;
+  const al = alertasFerias();
+  $('pfe-aviso').hidden = !al.length;
+  $('pfe-aviso').innerHTML = al.length ? '<b>⚠️ Atenção</b><ul>' + al.map(a => `<li>${esc(a.msg)}</li>`).join('') + '</ul>' : '';
+  $('pfe-ciencia-box').hidden = !al.length;
+  if (!al.length) $('pfe-ciencia').checked = false;
+  const inis = periodosFerias().map(x => x.inicio);
+  document.querySelectorAll('.chip-prog').forEach(b => b.classList.toggle('ativo', inis.includes(b.dataset.ini)));
+}
+
 async function psEnviarFerias(ev) {
   ev.preventDefault();
   if (!ehEfetivo()) return toast('Pedido de férias é só para efetivos.', 'erro');
-  const n = ps.parcelas; const dias = n === 1 ? 30 : n === 2 ? 15 : 10;
-  const min = somaDias(iso(hoje()), PS_ANTECEDENCIA_FERIAS_DIAS);
-  const periodos = [];
-  for (let i = 1; i <= n; i++) {
-    const v = $('pfe-ini-' + i).value;
-    if (!v) return toast(`Informe o início do ${n > 1 ? i + 'º período' : 'período'}.`, 'erro');
-    if (v < min) return toast(`As férias precisam de ${PS_ANTECEDENCIA_FERIAS_DIAS} dias de antecedência.`, 'erro');
-    periodos.push({ num: i, dias, inicio: v, fim: somaDias(v, dias - 1), retorno: somaDias(v, dias) });
-  }
-  periodos.sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const n = ps.parcelas;
+  const periodos = periodosFerias();
+  if (periodos.length < n) return toast(n > 1 ? 'Informe o início de todos os períodos.' : 'Informe o início das férias.', 'erro');
+  if (periodos.some(x => x.inicio < iso(hoje()))) return toast('Não dá para pedir férias com início no passado.', 'erro');
   for (let i = 1; i < periodos.length; i++) {
     if (periodos[i].inicio <= periodos[i - 1].fim) return toast('Os períodos não podem se sobrepor.', 'erro');
   }
+  const al = alertasFerias();
+  if (al.length && !$('pfe-ciencia').checked) return toast('Marque que está ciente dos alertas.', 'erro');
   const dados = {
     id: uid(), srvId: ps.srvId, srvNome: ps.srv.nome, tipo: $('pfe-tipo').value,
     obs: $('pfe-obs').value.trim(), status: 'pendente', criadoEm: new Date().toISOString(),
     periodos, inicio: periodos[0].inicio, fim: periodos[periodos.length - 1].fim,
-    parcelamento: n === 1 ? 'Integral' : n === 2 ? '15/15' : '10/10/10'
+    parcelamento: n === 1 ? 'Integral' : n === 2 ? '15/15' : '10/10/10',
+    alertas: al.length ? al : null
   };
-  await psGravarPedido(dados, 'btn-enviar-ferias', () => { $('pfe-obs').value = ''; $('pfe-periodos').innerHTML = ''; psParcelas(ps.parcelas); });
+  await psGravarPedido(dados, 'btn-enviar-ferias', () => { $('pfe-obs').value = ''; $('pfe-ciencia').checked = false; $('pfe-periodos').innerHTML = ''; psParcelas(ps.parcelas); });
 }
 
 async function psGravarPedido(dados, btnId, limpar) {
   const btn = $(btnId); btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Enviando…';
   try {
-    const { error } = await sb.from('solicitacoes').insert(dados);
+    let { error } = await sb.from('solicitacoes').insert(dados);
+    // Banco ainda sem a coluna "alertas": envia sem ela (os alertas aparecem na observação).
+    if (error && /alertas/.test(error.message || '') && dados.alertas) {
+      const semCol = Object.assign({}, dados);
+      semCol.obs = [dados.obs, ...dados.alertas.map(a => '⚠️ ' + a.msg)].filter(Boolean).join('\n');
+      delete semCol.alertas;
+      ({ error } = await sb.from('solicitacoes').insert(semCol));
+      if (!error) dados = semCol;
+    }
     if (error) throw error;
     ps.pedidos.push(dados);
     limpar();
@@ -574,6 +742,21 @@ async function psGravarPedido(dados, btnId, limpar) {
     btn.textContent = txt; btn.disabled = false;
     if (btnId === 'btn-enviar-folga') psRenderDiasFolga();
   }
+}
+
+// ===================== COMPROVANTE ASSINADO =====================
+async function psBaixarComprovante(id) {
+  const p = ps.pedidos.find(x => x.id === id);
+  const c = p && p.comprovante;
+  if (!c || !c.path) return toast('Comprovante ainda não emitido.', 'erro');
+  toast('Baixando o comprovante…');
+  const { data, error } = await sb.storage.from('comprovantes').download(c.path);
+  if (error || !data) return toast('Não foi possível baixar agora. Tente de novo.', 'erro');
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = (c.codigo ? 'Comprovante_' + String(c.codigo).replace(/[^A-Za-z0-9-]+/g, '_') : 'Comprovante') + '_assinado.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 async function psCancelarPedido(id) {

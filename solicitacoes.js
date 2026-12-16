@@ -268,7 +268,7 @@ function renderSolicitacoes() {
             <span class="tag ${statusCls}">${statusLabel}</span>
             <strong style="margin-left:8px; font-size: 0.85rem">${s.tipo.replace('_', ' ').toUpperCase()}</strong>
           </div>
-          <small style="color:var(--muted); font-size: 0.75rem">${new Date(s.criadoEm).toLocaleDateString()}</small>
+          <small style="color:var(--muted); font-size: 0.75rem" title="Data de recebimento">${new Date(s.recebidoEm || s.criadoEm).toLocaleDateString()}</small>
         </div>
         <p style="font-size:0.85rem; margin-bottom:4px"><strong>Servidor:</strong> ${s.srvNome} ${s.parcelamento ? ` <span class="tag tag-blue" style="font-size:10px">${s.parcelamento}</span>` : ''}</p>
         ${s.periodos ? `
@@ -278,6 +278,8 @@ function renderSolicitacoes() {
         ` : `
           <p style="font-size:0.8rem">📅 <strong>Início:</strong> ${fmtDate(s.inicio)} | <strong>Retorno/Fim:</strong> ${fmtDate(s.fim)}</p>
         `}
+        ${typeof solAlertasHtml === 'function' ? solAlertasHtml(s) : ''}
+        ${s.status !== 'pendente' && (s.decididoPor || s.motivoDecisao) ? `<p style="font-size:0.75rem;margin-top:6px">${s.status === 'autorizado' ? '✅' : '❌'} ${s.decididoPor ? 'Por ' + esc(s.decididoPor) : ''}${s.decididoEm ? ' em ' + fmtDate(String(s.decididoEm).slice(0,10)) : ''}${s.motivoDecisao ? ' — “' + esc(s.motivoDecisao) + '”' : ''}</p>` : ''}
         ${(() => {
           if (!s.obs) return '';
           const parsed = parseFolgaObs(s.obs);
@@ -291,6 +293,10 @@ function renderSolicitacoes() {
             <button class="btn btn-danger btn-sm" onclick="resolverSolicitacao('${s.id}', 'negado')">❌ Negar</button>
             ${(typeof iaAbrir === 'function' && typeof tabVisivelIA === 'function' && tabVisivelIA()) ? `<button class="btn btn-ghost btn-sm" onclick="iaAbrir('parecer', { sol: '${s.id}' }, true)" title="Parecer de apoio à decisão">🤖 Parecer da IA</button>` : ''}
           ` : ''}
+          ${canPrint && (isAdmin || isGestor) ? (s.comprovante && s.comprovante.path
+            ? `<button class="btn btn-ghost btn-sm" onclick="compBaixar('${s.id}')" title="${esc(s.comprovante.codigo || '')}">📄 Comprovante assinado</button>`
+            : `<button class="btn btn-primary btn-sm" onclick="compAbrir('${s.id}')">🖋️ Emitir comprovante assinado</button>`) : ''}
+          ${canPrint && (isAdmin || isGestor) ? `<button class="btn btn-ghost btn-sm" onclick="compAvisarWhats('${s.id}')" title="Avisar o servidor">💬</button>` : ''}
           ${canPrint ? `
             <button class="btn btn-ghost btn-sm" onclick="imprimirComSolicitacao('${s.id}')">🖨️ Imprimir Autorização</button>
           ` : s.status === 'pendente' && sessao.role === 'servidor' ? '<span style="font-size:0.7rem; color:var(--muted)">⏳ Aguardando aprovação para liberar impressão.</span>' : ''}
@@ -450,9 +456,16 @@ async function confirmarCoberturaEAutorizar() {
 }
 
 async function resolverSolicitacao(id, novoStatus) {
+  const sol = DB.solicitacoes().find(s => s.id === id);
+  if (!sol) return;
   if (novoStatus === 'autorizado') {
+    if (typeof solConfirmarAlertas === 'function' && !solConfirmarAlertas(sol)) return;
     abrirModalCobertura(id);
   } else {
+    const motivo = prompt('Motivo da negativa (o servidor verá no portal):', '');
+    if (motivo === null) return;
+    if (!motivo.trim()) return toastMsg('Informe o motivo para negar.', 'warning');
+    sol.motivoDecisao = motivo.trim();
     await executarResolucaoSolicitacao(id, novoStatus, null, null);
   }
 }
@@ -464,6 +477,10 @@ async function executarResolucaoSolicitacao(id, novoStatus, coberturaId, cobertu
 
   const sol = lista[idx];
   sol.status = novoStatus;
+  const sessaoDec = JSON.parse(sessionStorage.getItem('ferias_sessao') || '{}');
+  const assinanteDec = (typeof getAssinanteAtual === 'function') ? getAssinanteAtual() : {};
+  sol.decididoPor = assinanteDec.nome || sessaoDec.nome || '';
+  sol.decididoEm = new Date().toISOString();
   
   if (novoStatus === 'autorizado') {
      const srvs = DB.servidores();
@@ -484,6 +501,14 @@ async function executarResolucaoSolicitacao(id, novoStatus, coberturaId, cobertu
         const progs = DB.programacoes();
         if (sol.periodos && sol.periodos.length > 0) {
           sol.periodos.forEach((p, pIdx) => {
+            // Se o período pedido é o mesmo de uma programação em aberto, atualiza essa programação
+            const tipoProg = sol.tipo === 'ferias_anual' ? 'anual' : 'premio';
+            const existente = progs.find(pr => pr.srvId === sol.srvId && pr.tipo === tipoProg && pr.inicio === p.inicio && !pr.solId);
+            if (existente) {
+              existente.solId = sol.id; existente.fim = p.fim; existente.retorno = p.retorno || p.fim;
+              existente.obs = (existente.obs ? existente.obs + ' | ' : '') + prefix + `Pedido autorizado via Portal/Solicitação (${pIdx+1}/${sol.periodos.length}).`;
+              return;
+            }
             progs.push({
               id: uid(), srvId: sol.srvId, solId: sol.id,
               tipo: sol.tipo === 'ferias_anual' ? 'anual' : 'premio',
@@ -532,6 +557,9 @@ async function executarResolucaoSolicitacao(id, novoStatus, coberturaId, cobertu
   await atualizarBadgeSolicitacoes();
   toastMsg(`Solicitação ${novoStatus === 'autorizado' ? 'autorizada' : 'negada'}!`);
   DB.saveLog('Solicitação', `Resolveu solicitação (ID: ${id}) para status: ${novoStatus.toUpperCase()}`, 'solicitacoes', id);
+  // Autorizou: emite o comprovante assinado. Negou: oferece o aviso ao servidor.
+  if (novoStatus === 'autorizado' && typeof compAbrir === 'function') compAbrir(id, true);
+  else if (novoStatus === 'negado' && typeof compAvisarWhats === 'function' && confirm('Avisar o servidor pelo WhatsApp?')) compAvisarWhats(id);
 }
 
 async function excluirSolicitacao(id) {

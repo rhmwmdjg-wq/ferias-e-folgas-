@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d4ed8">
+<title>Conferência de comprovante · Atlas Saúde</title>
+<link rel="icon" type="image/png" href="icone-portal-192.png">
+<style>
+  :root { --bg:#f1f5f9; --card:#fff; --borda:#e2e8f0; --texto:#0f172a; --suave:#64748b; --pri:#1d4ed8; --ok:#15803d; --okc:#dcfce7; --nao:#b91c1c; --naoc:#fee2e2; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--texto); font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:28px 18px 40px; }
+  header { text-align:center; margin-bottom:18px; }
+  header img { height:84px; }
+  h1 { font-size:1.25rem; margin:10px 0 2px; }
+  .sub { color:var(--suave); font-size:.88rem; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .selo { display:flex; gap:12px; align-items:center; border-radius:12px; padding:14px; font-weight:700; }
+  .selo.ok { background:var(--okc); color:var(--ok); }
+  .selo.nao { background:var(--naoc); color:var(--nao); }
+  .selo span { font-size:1.6rem; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:0; font-size:.92rem; }
+  dt { color:var(--suave); }
+  dd { margin:0; font-weight:600; word-break:break-word; }
+  label { display:block; font-size:.82rem; color:var(--suave); font-weight:600; margin-bottom:6px; }
+  input { width:100%; padding:12px; border:1px solid #cbd5e1; border-radius:10px; font-size:1rem; font-family:inherit; }
+  button { margin-top:10px; width:100%; padding:13px; border:none; border-radius:10px; background:var(--pri); color:#fff; font-weight:700; font-size:1rem; cursor:pointer; font-family:inherit; }
+  .hash { font-family:ui-monospace,monospace; font-size:.72rem; color:var(--suave); word-break:break-all; }
+  .rod { text-align:center; color:var(--suave); font-size:.78rem; margin-top:18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="brasao-itacarambi.png" alt="Brasão de Itacarambi">
+    <h1>Conferência de comprovante</h1>
+    <div class="sub">Secretaria Municipal de Saúde de Itacarambi · Coordenação da APS</div>
+  </header>
+
+  <div class="card" id="busca">
+    <label for="cod">Código de conferência (do QR Code)</label>
+    <input id="cod" autocomplete="off" placeholder="Ex.: ABCD2345EFGH6789JKLM">
+    <button onclick="verificar(document.getElementById('cod').value)">Conferir</button>
+  </div>
+
+  <div id="resultado"></div>
+
+  <div class="card" id="arquivo" hidden>
+    <label for="pdf">Compare o arquivo PDF que você recebeu</label>
+    <input type="file" id="pdf" accept="application/pdf" onchange="compararArquivo(this.files[0])">
+    <div id="cmp" style="margin-top:10px;font-size:.9rem"></div>
+  </div>
+
+  <p class="rod">Esta página confirma se o comprovante foi emitido pelo Sistema Atlas Saúde.
+    A assinatura digital (ICP-Brasil) também pode ser validada em <b>validar.iti.gov.br</b>.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient('https://svzsdaaidmdmyitsrjau.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN2enNkYWFpZG1kbXlpdHNyamF1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzc1NDAsImV4cCI6MjA5MDkxMzU0MH0.g2ZklKFxXzko7mGvgjuXpepACqLmGUBEUJiDoi9GC1Y',
+  { auth: { persistSession: false, autoRefreshToken: false } });
+let doc = null;
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fd = s => { if (!s) return '–'; const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : esc(s); };
+const TIPOS = { folga: 'Folga', ferias_anual: 'Férias regulamentares', ferias_premio: 'Férias-prêmio' };
+
+async function verificar(cod) {
+  cod = String(cod || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const res = document.getElementById('resultado');
+  document.getElementById('arquivo').hidden = true;
+  if (cod.length < 16) { res.innerHTML = '<div class="card"><div class="selo nao"><span>⚠️</span>Código incompleto.</div></div>'; return; }
+  res.innerHTML = '<div class="card">Conferindo…</div>';
+  const { data, error } = await sb.rpc('atlas_verificar_comprovante', { p_token: cod });
+  doc = data;
+  if (error || !data) { res.innerHTML = '<div class="card"><div class="selo nao"><span>❌</span>Comprovante não encontrado. Confira o código.</div></div>'; return; }
+  const valido = data.status === 'autorizado' && !data.cancelado;
+  let periodo = '';
+  if (data.tipo === 'folga') {
+    const it = Array.isArray(data.dataItems) && data.dataItems.length ? data.dataItems : [{ data: data.inicio, peso: 1 }];
+    periodo = it.map(d => fd(d.data) + (Number(d.peso) === 0.5 ? ' (' + esc(d.turno || 'meio período') + ')' : '')).join(', ');
+  } else {
+    const per = Array.isArray(data.periodos) && data.periodos.length ? data.periodos : [{ inicio: data.inicio, fim: data.fim }];
+    periodo = per.map(p => fd(p.inicio) + ' a ' + fd(p.fim)).join('<br>');
+  }
+  res.innerHTML = `<div class="card">
+    <div class="selo ${valido ? 'ok' : 'nao'}"><span>${valido ? '✅' : '❌'}</span>${valido ? 'Comprovante autêntico e válido' : 'Comprovante sem efeito (autorização cancelada ou revista)'}</div>
+    <dl style="margin-top:14px">
+      <dt>Código</dt><dd>${esc(data.codigo || '')}</dd>
+      <dt>Autorização</dt><dd>${esc(TIPOS[data.tipo] || data.tipo)}</dd>
+      <dt>Período</dt><dd>${periodo}</dd>
+      <dt>Servidor(a)</dt><dd>${esc(data.servidor || '')}</dd>
+      <dt>Matrícula</dt><dd>${esc(data.matricula || '–')}</dd>
+      <dt>Cargo</dt><dd>${esc(data.cargo || '–')}</dd>
+      <dt>Lotação</dt><dd>${esc(data.setor || '–')}</dd>
+      <dt>Autorizado</dt><dd>${fd(data.decididoEm)}${data.decididoPor ? ' — ' + esc(data.decididoPor) : ''}</dd>
+      <dt>Assinado por</dt><dd>${esc(data.assinadoPor || '–')}${data.assinadoEm ? ' em ' + fd(data.assinadoEm) : ''}</dd>
+    </dl>
+    <div class="hash" style="margin-top:10px">SHA-256 do arquivo original: ${esc(data.sha256 || '')}</div>
+  </div>`;
+  document.getElementById('arquivo').hidden = !data.sha256;
+  document.getElementById('cmp').innerHTML = '';
+}
+
+async function compararArquivo(f) {
+  const out = document.getElementById('cmp');
+  if (!f || !doc) return;
+  const buf = await f.arrayBuffer();
+  const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map(b => b.toString(16).padStart(2, '0')).join('');
+  out.innerHTML = h === doc.sha256
+    ? '<div class="selo ok"><span>✅</span>O arquivo é idêntico ao comprovante original.</div>'
+    : '<div class="selo nao"><span>❌</span>O arquivo é diferente do original (foi alterado ou é outra versão).</div>';
+}
+
+const c = new URLSearchParams(location.search).get('c');
+if (c) { document.getElementById('cod').value = c; verificar(c); }
+</script>
+</body>
+</html>

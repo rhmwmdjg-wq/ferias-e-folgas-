@@ -73,3 +73,14 @@ Antes de rodar, o portal já funciona para quem tem senha (login, saldos,
 pedidos); só o primeiro acesso e as autorizações ficam esperando esta parte.
 As tentativas de primeiro acesso ficam na tabela
 `atlas_primeiro_acesso_tentativas` (a gestão pode consultar).
+
+## Parte F — Comprovante assinado e prazos (`F_comprovantes_e_prazos.sql`)
+
+- Solicitações ganham data de recebimento carimbada pelo banco, alertas, decisão
+  (quem, quando, motivo) e o comprovante assinado. O servidor não consegue gravar
+  decisão nem comprovante.
+- Cria a pasta **privada** `comprovantes` no Storage: a gestão grava; cada servidor
+  só baixa os dele (pasta com o id do servidor).
+- Função pública `atlas_verificar_comprovante` para a página `verificar.html`.
+- Prazos do decreto na configuração `prazosDecreto` (ajustáveis no Atlas, em
+  Solicitações > ⏰ Prazos do decreto).
