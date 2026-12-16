@@ -3023,6 +3023,7 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
     <div id="sol-portal-link" style="display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn btn-ghost btn-sm" onclick="portalServidorCopiarLink()" title="Os servidores pedem férias e folgas por este link">🔗 Copiar link do Portal do Servidor</button>
       <button class="btn btn-ghost btn-sm" onclick="portalServidorWhatsApp()">💬 Enviar pelo WhatsApp</button>
+      <button class="btn btn-ghost btn-sm" onclick="solAbrirPrazos()" title="Prazos de antecedência usados nos alertas">⏰ Prazos do decreto</button>
     </div>
   </div>
 
@@ -7636,6 +7637,7 @@ const badgeObserver = new MutationObserver(syncBnavBadges);
 <script src="banco-horas.js"></script>
 <script src="autorizacoes.js"></script>
 <script src="solicitacoes.js"></script>
+<script src="comprovantes.js"></script>
 <script src="config.js"></script>
 <script src="dashboard.js"></script>
 <script src="ponto.js"></script>

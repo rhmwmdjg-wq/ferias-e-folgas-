@@ -9,9 +9,21 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.5.0';
+var ATLAS_VERSAO = '2.6.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.6.0',
+    data: '16/12/2026',
+    itens: [
+      'Ao autorizar uma solicitação, o sistema emite um comprovante em PDF assinado digitalmente (certificado A1, ICP-Brasil), com QR Code de conferência. O servidor baixa no Portal do Servidor.',
+      'Folga pode ser pedida sem saldo: se autorizada, o servidor fica com saldo devedor, mostrado no portal e no comprovante.',
+      'Férias podem ser pedidas fora da programação; o pedido chega marcado para a sua decisão. Pedido igual à programação atualiza a própria programação, sem duplicar.',
+      'Alertas pelos prazos do decreto em cada solicitação (recalculados com a data em que o banco recebeu o pedido). Ajuste os prazos no botão ⏰ Prazos do decreto.',
+      'Negativa pede o motivo, que o servidor vê no portal; aviso ao servidor pelo WhatsApp.',
+      'Página pública de conferência do comprovante (verificar.html), que também compara o arquivo PDF.'
+    ]
+  },
   {
     versao: '2.5.0',
     data: '16/12/2026',
