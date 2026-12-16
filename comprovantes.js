@@ -213,9 +213,9 @@ async function compGerarPdf(sol, meta) {
     pg.drawText(T(tituloQ), { x: ML + 12, y: y - 15, size: 8, font: B, color: CINZA });
     let yy = y - 30;
     linhas.forEach(([k, v]) => {
-      pg.drawText(T(k + ':'), { x: ML + 12, y: yy, size: 9.5, font: B, color: PRETO });
-      const vv = quebrar(v, F, 9.5, CW - 130)[0] || '';
-      pg.drawText(vv, { x: ML + 120, y: yy, size: 9.5, font: F, color: PRETO });
+      if (k) pg.drawText(T(k + ':'), { x: ML + 12, y: yy, size: 9.5, font: B, color: PRETO });
+      const vv = quebrar(v, F, 9.5, CW - 160)[0] || '';
+      pg.drawText(vv, { x: ML + 148, y: yy, size: 9.5, font: F, color: PRETO });
       yy -= lead;
     });
     y -= h + 12;
@@ -245,7 +245,7 @@ async function compGerarPdf(sol, meta) {
   texto('DECISÃO', { f: B, s: 8, cor: CINZA, depois: 2 });
   pg.drawText(T('AUTORIZADO'), { x: ML, y: y - 12, size: 14, font: B, color: VERDE });
   y -= 22;
-  texto(`Autorizado em ${fmtDate(meta.decididoEm)} por ${meta.decididoPor}${meta.cargo ? ', ' + meta.cargo : ''}, nos termos do ${solPrazos().decreto}.`, { s: 9.5, lead: 13, depois: 4 });
+  texto(`Autorizado em ${fmtDate(String(meta.decididoEm).slice(0, 10))} por ${meta.decididoPor}${meta.cargo ? ', ' + meta.cargo : ''}, nos termos do ${solPrazos().decreto}.`, { s: 9.5, lead: 13, depois: 4 });
   if (sol.motivoDecisao) texto('Observação da Coordenação: ' + sol.motivoDecisao, { s: 9.5, lead: 13, depois: 4 });
   if (cob.obs) texto('Observação do(a) servidor(a): ' + cob.obs, { s: 9, lead: 12, cor: CINZA, depois: 4 });
 
