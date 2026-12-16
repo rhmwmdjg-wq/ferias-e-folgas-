@@ -232,6 +232,9 @@ function renderSolicitacoes() {
   const servidoresAcessiveis = getServidoresAcessiveis();
   const srvIds = servidoresAcessiveis.map(s => s.id);
 
+  const linkPortal = document.getElementById('sol-portal-link');
+  if (linkPortal) linkPortal.style.display = (isAdmin || isGestor) ? 'flex' : 'none';
+
   let lista;
   if (isAdmin || isGestor) {
     lista = allSolic.filter(s => srvIds.includes(s.srvId));
@@ -484,7 +487,7 @@ async function executarResolucaoSolicitacao(id, novoStatus, coberturaId, cobertu
             progs.push({
               id: uid(), srvId: sol.srvId, solId: sol.id,
               tipo: sol.tipo === 'ferias_anual' ? 'anual' : 'premio',
-              inicio: p.inicio, fim: p.fim, retorno: p.fim,
+              inicio: p.inicio, fim: p.fim, retorno: p.retorno || p.fim,
               obs: prefix + `Autorizado via Solicitação (${pIdx+1}/${sol.periodos.length}). ${sol.obs || ''}`,
               criadoEm: new Date().toISOString()
             });
@@ -596,4 +599,21 @@ function atualizarBadgeSolicitacoes() {
     badge.textContent = pendentes;
     badge.style.display = pendentes > 0 ? 'inline-flex' : 'none';
   }
+}
+
+// ===================== PORTAL DO SERVIDOR (divulgação) =====================
+function portalServidorUrl() {
+  return location.origin + '/servidor.html';
+}
+async function portalServidorCopiarLink() {
+  const url = portalServidorUrl();
+  try { await navigator.clipboard.writeText(url); toastMsg('Link do Portal do Servidor copiado!'); }
+  catch (e) { prompt('Copie o link do Portal do Servidor:', url); }
+}
+function portalServidorWhatsApp() {
+  const msg = '*Portal do Servidor – APS Itacarambi*\n\n'
+    + 'Agora você pode pedir férias e folgas e conferir seu saldo de folgas e de horas extras pelo celular:\n'
+    + portalServidorUrl() + '\n\n'
+    + 'No primeiro acesso, toque em "Primeiro acesso" e confirme matrícula, CPF e data de nascimento para criar sua senha.';
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
 }

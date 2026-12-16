@@ -9,9 +9,20 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.4.1';
+var ATLAS_VERSAO = '2.5.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.5.0',
+    data: '16/12/2026',
+    itens: [
+      'Novo Portal do Servidor (servidor.html): cada servidor vê o próprio saldo de folgas, o banco de horas mês a mês, as férias programadas e as autorizações.',
+      'Pelo portal, o servidor pede folga (com 3 dias úteis de antecedência, até o saldo) e férias (só efetivos, com 30 dias de antecedência). Os pedidos chegam aqui em Solicitações.',
+      'Primeiro acesso no próprio portal: o servidor confirma matrícula, CPF e data de nascimento e cria a senha.',
+      'Em Solicitações, botões para copiar o link do portal ou enviá-lo pelo WhatsApp.',
+      'Férias autorizadas a partir de pedido passam a gravar a data de retorno correta.'
+    ]
+  },
   {
     versao: '2.4.1',
     data: '02/12/2026',

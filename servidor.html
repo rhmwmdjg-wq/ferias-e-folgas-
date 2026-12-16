@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="robots" content="noindex">
+<title>Portal do Servidor · APS Itacarambi</title>
+<link rel="manifest" href="servidor.webmanifest">
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="stylesheet" href="servidor.css">
+</head>
+<body>
+
+<!-- ===================== CARREGANDO ===================== -->
+<section id="tela-carregando" class="tela centro-tela">
+  <div class="spinner"></div>
+</section>
+
+<!-- ===================== LOGIN ===================== -->
+<section id="tela-login" class="tela" hidden>
+  <div class="caixa-login">
+    <img src="icon-512.png" alt="" class="logo-login" id="logo-login">
+    <h1>Portal do Servidor</h1>
+    <p class="sub" id="org-login">Atenção Primária à Saúde · Itacarambi</p>
+
+    <form id="form-login" onsubmit="psEntrar(event)" autocomplete="on">
+      <label for="login-matricula">Matrícula</label>
+      <input id="login-matricula" inputmode="numeric" autocomplete="username" autocapitalize="none" required>
+      <label for="login-senha">Senha</label>
+      <div class="campo-senha">
+        <input id="login-senha" type="password" autocomplete="current-password" required>
+        <button type="button" class="olho" onclick="psVerSenha('login-senha', this)" aria-label="Mostrar senha">👁</button>
+      </div>
+      <label class="check"><input type="checkbox" id="login-manter" checked> Manter conectado neste aparelho</label>
+      <button class="btn btn-primario btn-grande" id="btn-entrar">Entrar</button>
+      <div id="login-erro" class="erro" role="alert"></div>
+    </form>
+
+    <button class="link" onclick="psMostrar('tela-primeiro')">Primeiro acesso? Crie sua senha</button>
+    <p class="rodape">Esqueceu a senha? Peça à Coordenação da APS para redefinir.</p>
+  </div>
+</section>
+
+<!-- ===================== PRIMEIRO ACESSO ===================== -->
+<section id="tela-primeiro" class="tela" hidden>
+  <div class="caixa-login">
+    <h1>Primeiro acesso</h1>
+    <p class="sub">Confirme seus dados do cadastro e crie sua senha pessoal.</p>
+    <form id="form-primeiro" onsubmit="psPrimeiroAcesso(event)">
+      <label for="pa-matricula">Matrícula</label>
+      <input id="pa-matricula" inputmode="numeric" autocomplete="username" required>
+      <label for="pa-cpf">CPF</label>
+      <input id="pa-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" oninput="psMascaraCpf(this)" required>
+      <label for="pa-nasc">Data de nascimento</label>
+      <input id="pa-nasc" type="date" required>
+      <label for="pa-senha">Crie uma senha <small>(mínimo 6 caracteres)</small></label>
+      <div class="campo-senha">
+        <input id="pa-senha" type="password" autocomplete="new-password" minlength="6" required>
+        <button type="button" class="olho" onclick="psVerSenha('pa-senha', this)" aria-label="Mostrar senha">👁</button>
+      </div>
+      <label for="pa-senha2">Repita a senha</label>
+      <input id="pa-senha2" type="password" autocomplete="new-password" minlength="6" required>
+      <label class="check termo"><input type="checkbox" id="pa-termo" required>
+        Li e concordo: este acesso é pessoal e intransferível; meus dados são usados apenas para a gestão de
+        férias, folgas e horas da APS (LGPD).</label>
+      <button class="btn btn-primario btn-grande" id="btn-primeiro">Criar senha e entrar</button>
+      <div id="pa-erro" class="erro" role="alert"></div>
+    </form>
+    <button class="link" onclick="psMostrar('tela-login')">← Voltar para o login</button>
+  </div>
+</section>
+
+<!-- ===================== TROCA DE SENHA OBRIGATÓRIA ===================== -->
+<section id="tela-trocar" class="tela" hidden>
+  <div class="caixa-login">
+    <h1>Crie sua senha pessoal</h1>
+    <p class="sub">Por segurança, troque a senha provisória antes de continuar.</p>
+    <form onsubmit="psTrocarSenha(event, true)">
+      <label for="ts-senha">Nova senha <small>(mínimo 6 caracteres)</small></label>
+      <input id="ts-senha" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="ts-senha2">Repita a nova senha</label>
+      <input id="ts-senha2" type="password" autocomplete="new-password" minlength="6" required>
+      <button class="btn btn-primario btn-grande">Salvar e continuar</button>
+      <div id="ts-erro" class="erro" role="alert"></div>
+    </form>
+    <button class="link" onclick="psSair()">Sair</button>
+  </div>
+</section>
+
+<!-- ===================== PORTAL ===================== -->
+<section id="tela-app" class="tela" hidden>
+  <header class="topo">
+    <div class="topo-id">
+      <div class="avatar" id="avatar"></div>
+      <div>
+        <div class="topo-nome" id="topo-nome"></div>
+        <div class="topo-sub" id="topo-sub"></div>
+      </div>
+    </div>
+    <button class="btn btn-mini" onclick="psAbrirMenu()" aria-label="Menu">☰</button>
+  </header>
+
+  <!-- ----- INÍCIO ----- -->
+  <main id="painel-inicio" class="painel">
+    <div class="ola" id="ola"></div>
+    <div class="grade-cards">
+      <button class="card-num" onclick="psAba('pedir'); psTipoPedido('folga')">
+        <span class="rotulo">Saldo de folgas</span>
+        <strong id="c-folgas">–</strong>
+        <span class="mini">dias disponíveis</span>
+      </button>
+      <button class="card-num" onclick="psAba('horas')">
+        <span class="rotulo">Banco de horas</span>
+        <strong id="c-horas">–</strong>
+        <span class="mini" id="c-horas-mini">saldo acumulado</span>
+      </button>
+      <button class="card-num largo" onclick="psAba('ferias')">
+        <span class="rotulo">Minhas férias</span>
+        <strong id="c-ferias" class="menor">–</strong>
+        <span class="mini" id="c-ferias-mini"></span>
+      </button>
+      <button class="card-num largo" onclick="psAba('pedidos')">
+        <span class="rotulo">Pedidos aguardando resposta</span>
+        <strong id="c-pendentes">–</strong>
+      </button>
+    </div>
+
+    <div class="acoes-rapidas">
+      <button class="btn btn-primario" onclick="psAba('pedir'); psTipoPedido('folga')">🏖️ Pedir folga</button>
+      <button class="btn btn-primario" id="btn-rapido-ferias" onclick="psAba('pedir'); psTipoPedido('ferias')">🌴 Pedir férias</button>
+    </div>
+
+    <h3 class="titulo-secao">Últimas movimentações</h3>
+    <div id="lista-movimentos" class="lista"></div>
+  </main>
+
+  <!-- ----- PEDIR ----- -->
+  <main id="painel-pedir" class="painel" hidden>
+    <div class="segmentado">
+      <button id="seg-folga" class="ativo" onclick="psTipoPedido('folga')">🏖️ Folga</button>
+      <button id="seg-ferias" onclick="psTipoPedido('ferias')">🌴 Férias</button>
+    </div>
+
+    <!-- Folga -->
+    <form id="form-folga" class="cartao" onsubmit="psEnviarFolga(event)">
+      <div class="saldo-linha">Seu saldo: <strong id="pf-saldo">–</strong></div>
+      <label for="pf-data">Escolha o dia</label>
+      <div class="linha-add">
+        <input type="date" id="pf-data">
+        <button type="button" class="btn" onclick="psAddDiaFolga()">+ Adicionar</button>
+      </div>
+      <div class="dica" id="pf-regra"></div>
+      <div id="pf-dias" class="dias"></div>
+      <div class="total-linha">Total pedido: <strong id="pf-total">0</strong> dia(s)</div>
+      <div id="pf-aviso" class="aviso" hidden></div>
+      <label for="pf-obs">Observação <small>(opcional)</small></label>
+      <textarea id="pf-obs" rows="2" maxlength="500" placeholder="Ex.: consulta médica, compromisso familiar…"></textarea>
+      <button class="btn btn-sucesso btn-grande" id="btn-enviar-folga">Enviar pedido de folga</button>
+    </form>
+
+    <!-- Férias -->
+    <form id="form-ferias" class="cartao" onsubmit="psEnviarFerias(event)" hidden>
+      <div id="pfe-bloqueio" class="aviso" hidden></div>
+      <div id="pfe-campos">
+        <label for="pfe-tipo">Tipo</label>
+        <select id="pfe-tipo">
+          <option value="ferias_anual">🌴 Férias anuais (regulamentares)</option>
+          <option value="ferias_premio">🏆 Férias-prêmio</option>
+        </select>
+        <label>Como quer tirar?</label>
+        <div class="segmentado pequeno" id="pfe-parc">
+          <button type="button" class="ativo" data-n="1" onclick="psParcelas(1)">30 dias</button>
+          <button type="button" data-n="2" onclick="psParcelas(2)">2 × 15</button>
+          <button type="button" data-n="3" onclick="psParcelas(3)">3 × 10</button>
+        </div>
+        <div id="pfe-periodos"></div>
+        <div class="dica" id="pfe-regra"></div>
+        <label for="pfe-obs">Observação <small>(opcional)</small></label>
+        <textarea id="pfe-obs" rows="2" maxlength="500"></textarea>
+        <button class="btn btn-sucesso btn-grande" id="btn-enviar-ferias">Enviar pedido de férias</button>
+      </div>
+    </form>
+    <p class="dica centro">O pedido vai para a Coordenação da APS. Você acompanha a resposta em <b>Pedidos</b>.</p>
+  </main>
+
+  <!-- ----- HORAS ----- -->
+  <main id="painel-horas" class="painel" hidden>
+    <div class="grade-cards">
+      <div class="card-num"><span class="rotulo">Horas geradas</span><strong id="h-geradas">–</strong></div>
+      <div class="card-num"><span class="rotulo">Horas pagas</span><strong id="h-pagas">–</strong></div>
+      <div class="card-num largo destaque"><span class="rotulo">Saldo acumulado (a receber ou compensar)</span><strong id="h-saldo">–</strong></div>
+    </div>
+    <h3 class="titulo-secao">Extrato mês a mês</h3>
+    <div id="lista-horas" class="lista"></div>
+
+    <h3 class="titulo-secao">Extrato de folgas</h3>
+    <div id="lista-folgas" class="lista"></div>
+  </main>
+
+  <!-- ----- FÉRIAS ----- -->
+  <main id="painel-ferias" class="painel" hidden>
+    <div class="cartao info-ferias" id="ferias-resumo"></div>
+    <h3 class="titulo-secao">Programação e autorizações</h3>
+    <div id="lista-ferias" class="lista"></div>
+    <h3 class="titulo-secao">Autorizações emitidas</h3>
+    <div id="lista-autorizacoes" class="lista"></div>
+  </main>
+
+  <!-- ----- PEDIDOS ----- -->
+  <main id="painel-pedidos" class="painel" hidden>
+    <div id="lista-pedidos" class="lista"></div>
+  </main>
+
+  <nav class="barra">
+    <button id="nav-inicio" class="ativo" onclick="psAba('inicio')"><span>🏠</span>Início</button>
+    <button id="nav-pedir" onclick="psAba('pedir')"><span>➕</span>Pedir</button>
+    <button id="nav-pedidos" onclick="psAba('pedidos')"><span>📋</span>Pedidos<i id="badge-pedidos" class="badge" hidden></i></button>
+    <button id="nav-horas" onclick="psAba('horas')"><span>⏱️</span>Horas</button>
+    <button id="nav-ferias" onclick="psAba('ferias')"><span>🌴</span>Férias</button>
+  </nav>
+</section>
+
+<!-- ===================== MENU ===================== -->
+<div id="menu" class="folha" hidden onclick="if(event.target===this)psFecharMenu()">
+  <div class="folha-conteudo">
+    <div class="folha-titulo">Meu cadastro</div>
+    <div id="menu-cadastro" class="dados-cadastro"></div>
+    <button class="btn btn-grande" onclick="psFecharMenu(); psCarregar(true)">🔄 Atualizar dados</button>
+    <button class="btn btn-grande" onclick="psFecharMenu(); psAbrirTrocaSenha()">🔑 Trocar minha senha</button>
+    <button class="btn btn-grande" onclick="psInstalar()" id="btn-instalar" hidden>📲 Instalar no celular</button>
+    <button class="btn btn-grande btn-perigo" onclick="psSair()">Sair</button>
+    <p class="dica centro">Algum dado errado? Fale com a Coordenação da APS.</p>
+  </div>
+</div>
+
+<div id="modal-senha" class="folha" hidden onclick="if(event.target===this)this.hidden=true">
+  <form class="folha-conteudo" onsubmit="psTrocarSenha(event, false)">
+    <div class="folha-titulo">Trocar minha senha</div>
+    <label for="ms-senha">Nova senha</label>
+    <input id="ms-senha" type="password" autocomplete="new-password" minlength="6" required>
+    <label for="ms-senha2">Repita a nova senha</label>
+    <input id="ms-senha2" type="password" autocomplete="new-password" minlength="6" required>
+    <button class="btn btn-primario btn-grande">Salvar</button>
+    <div id="ms-erro" class="erro"></div>
+  </form>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="servidor.js"></script>
+</body>
+</html>
