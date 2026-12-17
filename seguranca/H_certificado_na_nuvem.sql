@@ -1,6 +1,7 @@
 -- =====================================================================
 -- ATLAS SAÚDE — PARTE H: CERTIFICADO DIGITAL NA NUVEM (POR GESTOR)
 -- =====================================================================
+-- (já aplicada em 17/12/2026 pelo conector do Supabase)
 -- O que faz (pode rodar mais de uma vez, não apaga dados):
 --   1. Cria a pasta PRIVADA "certificados" no Storage (até 100 KB por arquivo).
 --   2. Cada gestor só lê, grava e apaga a própria subpasta (o id da conta
