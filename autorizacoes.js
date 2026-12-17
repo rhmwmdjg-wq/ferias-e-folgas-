@@ -10,15 +10,22 @@ const AUT_PARCELAMENTOS = {
   3: [10, 10, 10],
   4: [20, 10],
   5: [10, 20]
+  // 6: parcela avulsa — só os dias autorizados agora (quantidade informada na tela)
 };
 
+function autDiasAvulsa() {
+  const v = parseInt(document.getElementById('aut-avulsa-dias')?.value, 10);
+  return v > 0 ? v : 0;
+}
+
 function autDiasPorPeriodo(tipo) {
+  if (tipo === 6) return [autDiasAvulsa()];
   return AUT_PARCELAMENTOS[tipo] || [30];
 }
 
 // Texto do parcelamento para o histórico, ex.: "2 períodos (20 + 10 dias)"
 function autDescricaoParcelamento(dias) {
-  if (dias.length === 1) return 'Integral (30 dias)';
+  if (dias.length === 1) return dias[0] === 30 ? 'Integral (30 dias)' : 'Parcela de ' + dias[0] + ' dias';
   const iguais = dias.every(d => d === dias[0]);
   if (iguais) return dias.length + ' períodos de ' + dias[0] + ' dias';
   return dias.length + ' períodos (' + dias.join(' + ') + ' dias)';
@@ -49,20 +56,56 @@ function abrirModalAutorizacao(srvId, inicio, fim, tipo, periodo) {
     document.getElementById('aut-tipo-ferias').value = tipo === 'premio' ? 'premio' : 'regulamentar';
     if (periodo) document.getElementById('aut-periodo-ref').value = periodo;
     toggleTercoSection();
-    selecionarTipoPeriodo(1);
+    // Autoriza só a parcela programada, com os dias reais dela (antes ia sempre como 30 dias)
+    const dias = (typeof FS !== 'undefined') ? FS.diasEntre(inicio, fim) : 30;
+    selecionarTipoPeriodo(6, dias || 30);
     document.getElementById('aut-inicio-1').value = inicio;
-    document.getElementById('aut-fim-1').value = fim;
-    const retorno = addDays(inicio, 30);
-    const retEl = document.getElementById('aut-retorno-1');
-    retEl.style.display = 'block';
-    retEl.textContent = '↩️ Retorno: ' + fmtDate(retorno);
+    calcularFimPeriodo(1, dias || 30);
   }
+  autAtualizarSaldoBox();
+}
+
+// Caixa com o saldo do período aquisitivo escolhido (atualiza ao mudar servidor, tipo, período ou dias)
+function autAtualizarSaldoBox() {
+  const box = document.getElementById('aut-saldo-box');
+  if (!box || typeof FS === 'undefined') return;
+  const srvId = document.getElementById('aut-servidor').value;
+  const tipoSel = document.getElementById('aut-tipo-ferias').value;
+  const lista = document.getElementById('aut-periodo-sugestoes');
+  const srv = srvId ? DB.servidores().find(s => s.id === srvId) : null;
+  if (lista) {
+    const sug = srv ? FS.periodosDaAdmissao(srv) : [];
+    lista.innerHTML = sug.map(p => '<option value="' + p.ref + '">' + fmtDate(p.inicio) + ' a ' + fmtDate(p.fim) + (p.completo ? '' : ' (em aquisição)') + '</option>').join('');
+  }
+  if (!srv || !tipoSel) { box.style.display = 'none'; return; }
+  const tipo = tipoSel === 'premio' ? 'premio' : 'anual';
+  const ref = document.getElementById('aut-periodo-ref').value;
+  const sd = FS.saldoDoPeriodo(srvId, tipo, ref);
+  const novos = autTipoPeriodo ? autDiasPorPeriodo(autTipoPeriodo).filter(n => n > 0) : [];
+  const somaNovos = novos.reduce((a, n) => a + n, 0);
+  const restante = sd.saldo - somaNovos;
+  const prox = tipo === 'anual' ? FS.proximasPermitidas(sd.diasUsados).filter(n => n <= sd.saldo) : [];
+  const comboOk = tipo !== 'anual' || FS.combinacaoOk(sd.diasUsados.concat(novos));
+  const cor = restante < 0 ? 'var(--danger)' : 'var(--success)';
+  box.style.display = 'block';
+  box.innerHTML =
+    '<div style="font-weight:700;margin-bottom:6px">🌴 Saldo do período ' + esc(ref ? FS.normRef(ref) : '(não informado)') + '</div>' +
+    (!ref ? '<div style="color:var(--danger);font-size:.78rem;margin-bottom:6px">Informe o período aquisitivo para o sistema controlar o saldo das parcelas.</div>' : '') +
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem">' +
+      '<span>Direito: <strong>' + sd.direito + '</strong></span>' +
+      '<span>Já autorizados: <strong>' + sd.usado + '</strong>' + (sd.diasUsados.length ? ' (' + sd.diasUsados.join(' + ') + ')' : '') + '</span>' +
+      '<span>Saldo antes: <strong>' + sd.saldo + '</strong></span>' +
+      (somaNovos ? '<span>Esta autorização: <strong>' + somaNovos + '</strong></span><span>Fica restando: <strong style="color:' + cor + '">' + restante + '</strong></span>' : '') +
+    '</div>' +
+    (prox.length && sd.saldo > 0 ? '<div style="font-size:.76rem;color:var(--muted);margin-top:6px">Parcelas que mantêm a divisão padrão: ' + prox.map(n => n + ' dias').join(' ou ') + '.</div>' : '') +
+    (restante < 0 ? '<div style="color:var(--danger);font-size:.78rem;margin-top:6px">⛔ Ultrapassa o saldo do período. Reduza os dias ou confira o período aquisitivo.</div>' : '') +
+    (!comboOk && restante >= 0 ? '<div style="color:var(--warning,#d97706);font-size:.78rem;margin-top:6px">⚠️ Com esta parcela a divisão sai do padrão (30 · 15+15 · 10+10+10 · 20+10).</div>' : '');
 }
 
 function atualizarDadosAutorizacao() {
   const srvId = document.getElementById('aut-servidor').value;
   const infoBox = document.getElementById('aut-srv-info');
-  if (!srvId) { infoBox.style.display = 'none'; return; }
+  if (!srvId) { infoBox.style.display = 'none'; autAtualizarSaldoBox(); return; }
   const srv = DB.servidores().find(s => s.id === srvId);
   if (!srv) return;
   infoBox.style.display = 'block';
@@ -74,6 +117,7 @@ function atualizarDadosAutorizacao() {
       <div><span style="font-size:.75rem;color:var(--muted);text-transform:uppercase;display:block">Cargo</span><strong>${srv.cargo || '-'}</strong></div>
     </div>
   `;
+  autAtualizarSaldoBox();
 }
 
 function toggleTercoSection() {
@@ -86,29 +130,47 @@ function toggleTercoSection() {
     section.style.display = 'none';
     document.getElementById('aut-terco-mes').value = '';
   }
+  autAtualizarSaldoBox();
 }
 
-function selecionarTipoPeriodo(tipo) {
+function selecionarTipoPeriodo(tipo, diasAvulsa) {
   autTipoPeriodo = tipo;
   document.querySelectorAll('.periodo-option').forEach(o => o.classList.remove('selected'));
   document.getElementById('aut-per-' + tipo).classList.add('selected');
 
-  const diasPorPeriodo = autDiasPorPeriodo(tipo);
   const section = document.getElementById('aut-datas-section');
   section.style.display = 'block';
+  let padrao = 0;
+  if (tipo === 6) {
+    padrao = diasAvulsa || (() => {
+      if (typeof FS === 'undefined') return 10;
+      const srvId = document.getElementById('aut-servidor').value;
+      const t = document.getElementById('aut-tipo-ferias').value === 'premio' ? 'premio' : 'anual';
+      const sd = srvId ? FS.saldoDoPeriodo(srvId, t, document.getElementById('aut-periodo-ref').value) : null;
+      return sd && sd.saldo > 0 ? sd.saldo : 10;
+    })();
+  }
+  const diasPorPeriodo = tipo === 6 ? [padrao] : autDiasPorPeriodo(tipo);
 
   let html = '<div class="periodo-dates-section">';
   html += '<div style="font-size:.85rem;font-weight:600;margin-bottom:12px;color:var(--text)">📅 Informe as datas de cada período:</div>';
+  if (tipo === 6) {
+    html += `
+      <div class="field" style="margin-bottom:12px;max-width:220px">
+        <label>Quantos dias nesta parcela? *</label>
+        <input id="aut-avulsa-dias" type="number" min="1" max="90" value="${padrao}" oninput="autAvulsaDiasMudou()">
+      </div>`;
+  }
 
   diasPorPeriodo.forEach((dias, i) => {
     const num = i + 1;
     html += `
       <div class="periodo-date-group">
-        <label>${num}º Período — ${dias} dias corridos</label>
+        <label id="aut-label-${num}">${tipo === 6 ? 'Parcela' : num + 'º Período'} — ${dias} dias corridos</label>
         <div class="form-row cols-2" style="margin:0">
           <div class="field" style="margin:0">
             <label style="font-size:.72rem;color:var(--muted)">Data de Início</label>
-            <input id="aut-inicio-${num}" type="date" oninput="calcularFimPeriodo(${num}, ${dias})">
+            <input id="aut-inicio-${num}" type="date" oninput="${tipo === 6 ? 'autAvulsaDiasMudou()' : 'calcularFimPeriodo(' + num + ', ' + dias + ')'}">
           </div>
           <div class="field" style="margin:0">
             <label style="font-size:.72rem;color:var(--muted)">Data de Término (auto)</label>
@@ -127,6 +189,14 @@ function selecionarTipoPeriodo(tipo) {
   toggleTercoSection();
 }
 
+function autAvulsaDiasMudou() {
+  const dias = autDiasAvulsa();
+  const lbl = document.getElementById('aut-label-1');
+  if (lbl) lbl.textContent = 'Parcela — ' + (dias || '?') + ' dias corridos';
+  if (dias) calcularFimPeriodo(1, dias);
+  autAtualizarSaldoBox();
+}
+
 function calcularFimPeriodo(num, dias) {
   const inicio = document.getElementById('aut-inicio-' + num).value;
   const fimEl = document.getElementById('aut-fim-' + num);
@@ -137,6 +207,7 @@ function calcularFimPeriodo(num, dias) {
   fimEl.value = fim;
   retEl.style.display = 'block';
   retEl.textContent = `↩️ Retorno: ${fmtDate(retorno)}`;
+  autAtualizarSaldoBox();
 }
 
 async function salvarTextoAutorizacao() {
@@ -151,6 +222,10 @@ async function gerarAutorizacaoFerias() {
   const srvId = document.getElementById('aut-servidor').value;
   const tipoFerias = document.getElementById('aut-tipo-ferias').value;
   const srv = DB.servidores().find(s => s.id === srvId);
+  if (!srv) return toastMsg('Selecione o servidor.', 'error');
+  if (!tipoFerias) return toastMsg('Selecione o tipo de férias.', 'error');
+  if (!autTipoPeriodo) return toastMsg('Selecione o tipo de parcelamento.', 'error');
+  if (autTipoPeriodo === 6 && !autDiasAvulsa()) return toastMsg('Informe quantos dias tem a parcela.', 'error');
 
   const diasPorPeriodo = autDiasPorPeriodo(autTipoPeriodo);
   const periodos = [];
@@ -162,9 +237,29 @@ async function gerarAutorizacaoFerias() {
     periodos.push({ num, dias: diasPorPeriodo[i], inicio, fim, retorno: inicio ? addDays(inicio, diasPorPeriodo[i]) : '' });
   }
 
+  if (!periodos.some(p => p.inicio)) return toastMsg('Informe a data de início.', 'error');
+  if (autTipoPeriodo === 6 && !periodos[0].inicio) return toastMsg('Informe a data de início da parcela.', 'error');
+
   const tercoMes = document.getElementById('aut-terco-mes').value;
 
-  const periodoRef = document.getElementById('aut-periodo-ref').value.trim();
+  const periodoRefDigitado = document.getElementById('aut-periodo-ref').value.trim();
+  const periodoRef = (typeof FS !== 'undefined' && periodoRefDigitado) ? FS.normRef(periodoRefDigitado) : periodoRefDigitado;
+
+  // Controle de saldo do período aquisitivo (parcelas fracionadas)
+  if (typeof FS !== 'undefined') {
+    const tipoSaldo = tipoFerias === 'premio' ? 'premio' : 'anual';
+    // Parcelas já autorizadas com as mesmas datas não contam duas vezes
+    const repetidas = DB.programacoes().filter(p => p.srvId === srv.id && p.autorizado && periodos.some(per => per.inicio && per.inicio === p.inicio && per.fim === p.fim)).map(p => p.id);
+    const sd = FS.saldoDoPeriodo(srv.id, tipoSaldo, periodoRef, repetidas);
+    const novos = periodos.filter(p => p.inicio).map(p => p.dias);
+    const soma = novos.reduce((a, n) => a + n, 0);
+    if (!periodoRef && !confirm('O período aquisitivo de referência não foi informado. Sem ele o sistema não consegue controlar quantos dias ainda restam.\n\nContinuar mesmo assim?')) return;
+    if (periodoRef && soma > sd.saldo) {
+      return toastMsg('Esta autorização tem ' + soma + ' dia(s), mas o período ' + sd.ref + ' só tem ' + sd.saldo + ' dia(s) de saldo (já autorizados: ' + sd.usado + '). Ajuste os dias ou o período.', 'error', 8000);
+    }
+    if (periodoRef && tipoSaldo === 'anual' && !FS.combinacaoOk(sd.diasUsados.concat(novos)) &&
+        !confirm('Com esta parcela, as férias do período ' + sd.ref + ' ficam divididas em ' + sd.diasUsados.concat(novos).join(' + ') + ' dias, fora do padrão (30 · 15+15 · 10+10+10 · 20+10).\n\nEmitir mesmo assim?')) return;
+  }
   const obs = document.getElementById('aut-obs').value.trim();
   const cfg = DB.config();
   const textoAutorizacao = cfg.textoAutorizacao || 'Autorizo a concessão de férias ao(à) servidor(a) abaixo identificado(a), conforme períodos a seguir descritos.';
@@ -198,7 +293,13 @@ async function gerarAutorizacaoFerias() {
   const vinc = await vincularAutorizacaoProgramacoes({ srvId: srv.id, tipoFerias, periodos, periodoRef }, { autorizadoPor });
 
   fecharModal('modal-autorizacao');
-  toastMsg('Autorização salva! ' + descreverVinculoAutorizacao(vinc));
+  let saldoMsg = '';
+  if (typeof FS !== 'undefined' && periodoRef) {
+    const sdDepois = FS.saldoDoPeriodo(srv.id, tipoFerias === 'premio' ? 'premio' : 'anual', periodoRef);
+    saldoMsg = ' Saldo do período ' + sdDepois.ref + ': ' + sdDepois.saldo + ' dia(s).';
+  }
+  toastMsg('Autorização salva! ' + descreverVinculoAutorizacao(vinc) + saldoMsg, 'success', 7000);
+  if (typeof FS !== 'undefined') FS.atualizarTelas();
   renderDashboard();
   const panelAtivo = document.querySelector('.tab-panel.active');
   if (panelAtivo && panelAtivo.id === 'panel-autorizacoes') renderAutorizacoes();
@@ -319,7 +420,7 @@ async function vincularAutorizacaoProgramacoes(aut, opts) {
   opts = opts || {};
   const programacoes = DB.programacoes();
   const res = autAplicarVinculo(programacoes, aut, opts);
-  if (res.confirmadas + res.ajustadas + res.criadas > 0) await DB.saveProgramacoes(programacoes);
+  if (res.confirmadas + res.ajustadas + res.criadas + (res.refs || 0) > 0) await DB.saveProgramacoes(programacoes);
   return res;
 }
 
@@ -343,6 +444,7 @@ function autAplicarVinculo(programacoes, aut, opts) {
     const igual = doSrv.find(p => p.inicio === per.inicio && p.fim === per.fim);
     if (igual) {
       usadas.add(igual.id);
+      if (aut.periodoRef && igual.periodo !== aut.periodoRef) { igual.periodo = aut.periodoRef; res.refs = (res.refs || 0) + 1; }
       if (!igual.autorizado) {
         igual.autorizado = true; igual.autorizadoEm = quando; igual.autorizadoPor = por;
         res.confirmadas++;
@@ -357,6 +459,7 @@ function autAplicarVinculo(programacoes, aut, opts) {
       const nota = '[Previsto: ' + fmtDate(cruza.inicio) + ' a ' + fmtDate(cruza.fim) + '; ajustado pela autorização]';
       cruza.obs = (cruza.obs ? cruza.obs + ' ' : '') + nota;
       cruza.inicio = per.inicio; cruza.fim = per.fim; cruza.retorno = addDays(per.fim, 1);
+      if (aut.periodoRef) cruza.periodo = aut.periodoRef;
       cruza.autorizado = true; cruza.autorizadoEm = quando; cruza.autorizadoPor = por;
       res.ajustadas++;
       return;

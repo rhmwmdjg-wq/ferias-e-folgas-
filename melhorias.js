@@ -1207,6 +1207,7 @@
     safe(() => DB.saveLog('Programação', 'Registrou autorização já emitida (sem gerar documento) para ' + (srv.nome || '') + ': ' + fd(prog.inicio) + ' a ' + fd(prog.fim), 'programacoes', prog.id));
     if (!MX._emLote) toast('✅ Registrado como autorizada.', 'success');
     safe(() => { if (typeof renderDashboard === 'function') renderDashboard(); });
+    safe(() => { if (typeof renderProgramacoes === 'function') renderProgramacoes(); });
     setTimeout(renderPendencias, 120);
   };
   MX.darBaixa = function (progId) {

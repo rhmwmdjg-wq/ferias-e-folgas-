@@ -9,9 +9,21 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.6.0';
+var ATLAS_VERSAO = '2.7.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.7.0',
+    data: '17/12/2026',
+    itens: [
+      'Saldo de férias fracionadas: cada período aquisitivo (ex.: 2025/2026) tem 30 dias de direito, e cada parcela autorizada desconta do saldo. Veja tudo no Painel de Saldos, na nova seção "Saldo de férias".',
+      'Extrato de férias por servidor (📋 Extrato): parcelas gozadas, em gozo, autorizadas e só programadas, com o saldo que falta autorizar. Pode ser impresso.',
+      'Na autorização, nova opção "Só esta parcela": lance apenas os dias autorizados agora (ex.: 10 dias); o resto fica no saldo. O sistema mostra o saldo do período, bloqueia parcela maior que o saldo e avisa se a divisão sair do padrão (30 · 15+15 · 10+10+10 · 20+10).',
+      'Botão ✂️ "Voltou antes": se o servidor gozou menos do que foi lançado (ex.: lançado 1 a 30, gozou só 10), ajuste o último dia e os dias voltam ao saldo. A autorização ligada é corrigida junto.',
+      'Autorizar a partir da programação agora usa os dias reais da parcela (antes ia sempre como 30 dias). Cada parcela programada tem o próprio botão Autorizar.',
+      'Programação de férias ganhou a divisão 20 + 10 dias.'
+    ]
+  },
   {
     versao: '2.6.0',
     data: '16/12/2026',

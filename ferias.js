@@ -13,11 +13,11 @@ function selecionarTipoPeriodoNova(num) {
   document.querySelectorAll('#fp-periodos-grid .periodo-option').forEach(function(b) { b.classList.remove('active'); });
   const el = document.getElementById('fp-per-' + num);
   if (el) el.classList.add('active');
-  const diasPorPeriodo = num === 1 ? [30] : num === 2 ? [15, 15] : [10, 10, 10];
+  const diasPorPeriodo = feriasDiasProgramacao(num);
   const section = document.getElementById('fp-datas-section');
   section.style.display = 'block';
   section.innerHTML = '<div style="font-size:.82rem;font-weight:600;margin-bottom:12px;color:var(--muted)">📅 Preencha a data de início de cada período — o fim e retorno são calculados automaticamente:</div>';
-  for (let i = 0; i < num; i++) {
+  for (let i = 0; i < diasPorPeriodo.length; i++) {
     const periodo = i + 1;
     const dias = diasPorPeriodo[i];
     section.innerHTML += '<div style="margin-bottom:12px;padding:12px;border:1px solid var(--border);border-radius:var(--r-sm)">' +
@@ -29,6 +29,10 @@ function selecionarTipoPeriodoNova(num) {
       '<div id="fp-retorno-' + periodo + '" style="font-size:.8rem;color:var(--success);font-weight:600;margin-top:6px;display:none"></div>' +
     '</div>';
   }
+}
+
+function feriasDiasProgramacao(num) {
+  return num === 1 ? [30] : num === 2 ? [15, 15] : num === 4 ? [20, 10] : [10, 10, 10];
 }
 
 function calcularFimPeriodoNova(num, dias) {
@@ -56,12 +60,15 @@ function limparFormFerias() {
 async function salvarProgramacao() {
   const srvId = document.getElementById('fp-servidor').value;
   const tipo = document.getElementById('fp-tipo').value;
-  const periodo = document.getElementById('fp-periodo').value.trim();
+  const periodoDig = document.getElementById('fp-periodo').value.trim();
+  const periodo = (typeof FS !== 'undefined' && periodoDig) ? FS.normRef(periodoDig) : periodoDig;
   const obs = document.getElementById('fp-obs').value.trim();
   if (!srvId || !tipo) { toastMsg('Selecione o servidor e o tipo de férias.', 'error'); return; }
   const perSel = document.querySelector('#fp-periodos-grid .periodo-option.active');
   if (!perSel) { toastMsg('Selecione o tipo de parcelamento.', 'error'); return; }
-  const numPeriodos = parseInt((perSel.id || '').replace('fp-per-', '')) || 1;
+  const tipoParc = parseInt((perSel.id || '').replace('fp-per-', '')) || 1;
+  const numPeriodos = feriasDiasProgramacao(tipoParc).length;
+  if (!periodo && !confirm('O período de referência (aquisitivo) não foi informado. Sem ele o sistema não consegue somar as parcelas e mostrar quantos dias restam.\n\nSalvar mesmo assim?')) return;
   const datas = [];
   for (let i = 1; i <= numPeriodos; i++) {
     const ini = document.getElementById('fp-data-ini-' + i)?.value;
@@ -121,19 +128,30 @@ function renderProgramacoes() {
   container.innerHTML = Object.values(grupos).map(function(periodos) {
     const p0 = periodos[0];
     const srv = servidores.find(function(s) { return s.id === p0.srvId; });
-    const primeiro = periodos.reduce(function(a, b) { return (a.inicio < b.inicio) ? a : b; });
+    // Situação pela parcela em andamento ou pela próxima (com férias fracionadas, a 1ª pode já ter passado)
+    const _h = new Date(); const hojeIso = _h.getFullYear() + '-' + String(_h.getMonth() + 1).padStart(2, '0') + '-' + String(_h.getDate()).padStart(2, '0');
+    const pendentes = periodos.filter(function(p) { return (p.fim || p.inicio) >= hojeIso; });
+    const primeiro = (pendentes.length ? pendentes : periodos).reduce(function(a, b) { return (a.inicio < b.inicio) ? a : b; });
     const diff = diffDays(primeiro.inicio);
-    const sit = diff < 0 ? 'Concluída' : diff === 0 ? 'Iniciando HOJE' : diff <= 10 ? 'Urgente' : diff <= 35 ? 'Próxima' : 'Agendada';
-    const cls = diff < 0 ? 'tag-green' : diff === 0 ? 'tag-red' : diff <= 10 ? 'tag-red' : diff <= 35 ? 'tag-warn' : 'tag-blue';
+    const emGozo = diff < 0 && (primeiro.fim || primeiro.inicio) >= hojeIso;
+    const sit = emGozo ? 'Em gozo' : diff < 0 ? 'Concluída' : diff === 0 ? 'Iniciando HOJE' : diff <= 10 ? 'Urgente' : diff <= 35 ? 'Próxima' : 'Agendada';
+    const cls = emGozo ? 'tag-blue' : diff < 0 ? 'tag-green' : diff === 0 ? 'tag-red' : diff <= 10 ? 'tag-red' : diff <= 35 ? 'tag-warn' : 'tag-blue';
     const tipoLabel = p0.tipo === 'anual' ? '🌴 Férias Anuais' : '🏆 Férias Prêmio';
-    const autorizado = p0.autorizado;
+    const autorizado = periodos.every(function(p) { return p.autorizado; });
     const periodoRef = p0.periodo || '-';
 
+    periodos.sort(function(a, b) { return String(a.inicio).localeCompare(String(b.inicio)); });
     var periodosHtml = periodos.map(function(p, i) {
+      const dias = (typeof FS !== 'undefined') ? FS.diasEntre(p.inicio, p.fim || p.inicio) : '';
+      const tagAut = p.autorizado
+        ? ' <span class="tag tag-green" style="font-size:.6rem">✅ autorizada</span>'
+        : ' <button class="btn btn-primary btn-sm" style="padding:1px 6px;font-size:.62rem;margin-left:4px" title="Emitir autorização só desta parcela" onclick="abrirModalAutorizacao(\'' + p.srvId + '\',\'' + p.inicio + '\',\'' + (p.fim || p.inicio) + '\',\'' + p.tipo + '\',\'' + esc(p.periodo || '') + '\')">📄 Autorizar</button>';
       return '<div style="font-size:.78rem;color:var(--muted);padding:2px 0">' +
-        (periodos.length > 1 ? (i + 1) + 'º Período: ' : '') +
-        fmtDate(p.inicio) + ' → ' + fmtDate(p.fim || p.inicio) +
+        (periodos.length > 1 ? (i + 1) + 'ª parcela: ' : '') +
+        fmtDate(p.inicio) + ' → ' + fmtDate(p.fim || p.inicio) + (dias ? ' (' + dias + ' dias)' : '') +
         ' · Retorno: ' + fmtDate(p.retorno || addDays(p.fim || p.inicio, 1)) +
+        (p.periodo && periodos.some(function(q) { return q.periodo !== p.periodo; }) ? ' · Ref. ' + esc(p.periodo) : '') +
+        tagAut +
         ' <button class="btn btn-danger btn-sm" onclick="excluirProgRel(\'' + p.id + '\')" style="padding:1px 5px;font-size:.6rem;margin-left:6px" title="Excluir este período">🗑️</button>' +
         '</div>';
     }).join('');
@@ -143,11 +161,12 @@ function renderProgramacoes() {
       (autorizado ? ' <span class="tag tag-green" style="font-size:.65rem">✅ Autorizado</span>' : '') +
       '</strong><div style="margin-top:4px"><span style="font-size:.82rem;font-weight:600;color:var(--text-mid)">' + tipoLabel +
       '</span><span style="font-size:.75rem;color:var(--muted);margin-left:8px">Período: ' + esc(periodoRef) + '</span></div>' +
-      '<div style="margin-top:4px">' + periodosHtml + '</div></div>' +
+      '<div style="margin-top:4px">' + periodosHtml + '</div>' +
+      (typeof FS !== 'undefined' ? FS.resumoHtml(p0.srvId) : '') + '</div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0">' +
       '<span class="tag ' + cls + '">' + sit + '</span>' +
-      (autorizado ? '' : '<button class="btn btn-primary btn-sm" onclick="abrirModalAutorizacao(\'' + p0.srvId + '\',\'' + primeiro.inicio + '\',\'' + (primeiro.fim || '') + '\',\'' + p0.tipo + '\',\'' + (p0.periodo || '') + '\')">📄 Autorizar</button>' +
-        '<button class="btn btn-success btn-sm" title="A autorização já foi emitida fora do sistema" onclick="MX.marcarAutorizada(\'' + p0.id + '\')">✅ Já emitida</button>') +
+      (typeof FS !== 'undefined' ? '<button class="btn btn-ghost btn-sm" title="Extrato de férias: dias gozados e saldo" onclick="FS.abrirExtrato(\'' + p0.srvId + '\')">📋 Extrato</button>' : '') +
+      (autorizado ? '' : '<button class="btn btn-success btn-sm" title="A autorização já foi emitida fora do sistema" onclick="MX.marcarAutorizada(\'' + (periodos.find(function(p) { return !p.autorizado; }) || p0).id + '\')">✅ Já emitida</button>') +
       '</div></div>';
   }).join('');
 }

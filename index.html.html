@@ -2583,7 +2583,7 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
           </select>
         </div>
         <div class="field"><label>Período de Referência</label>
-          <input id="fp-periodo" type="text" placeholder="Ex: 2025/2026">
+          <input id="fp-periodo" type="text" placeholder="Ex: 2025/2026" title="Período aquisitivo: é por ele que o sistema soma as parcelas e calcula o saldo">
         </div>
       </div>
 
@@ -2605,6 +2605,11 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
             <div class="periodo-check">✓</div>
             <div class="periodo-title">3 Períodos</div>
             <div class="periodo-desc">3 × 10 dias</div>
+          </div>
+          <div class="periodo-option" onclick="selecionarTipoPeriodoNova(4)" id="fp-per-4">
+            <div class="periodo-check">✓</div>
+            <div class="periodo-title">2 Períodos</div>
+            <div class="periodo-desc">20 + 10 dias</div>
           </div>
         </div>
       </div>
@@ -4658,7 +4663,7 @@ Coordenação de RH
     <!-- Tipo de Férias -->
     <div class="field" style="margin-bottom:14px">
       <label>Tipo de Férias * <small style="color:var(--danger)">(obrigatório)</small></label>
-      <select id="aut-tipo-ferias" onchange="toggleTercoSection()">
+      <select id="aut-tipo-ferias" onchange="toggleTercoSection();autAtualizarSaldoBox()">
         <option value="">Selecione o tipo...</option>
         <option value="regulamentar">🌴 Férias Regulamentares</option>
         <option value="premio">🏆 Férias Prêmio</option>
@@ -4668,8 +4673,13 @@ Coordenação de RH
     <!-- Período de Referência -->
     <div class="field" style="margin-bottom:14px">
       <label>Período Aquisitivo de Referência</label>
-      <input id="aut-periodo-ref" type="text" placeholder="Ex: 2024/2025">
+      <input id="aut-periodo-ref" type="text" placeholder="Ex: 2024/2025" list="aut-periodo-sugestoes" oninput="autAtualizarSaldoBox()">
+      <datalist id="aut-periodo-sugestoes"></datalist>
+      <small style="color:var(--muted);font-size:.72rem">É por ele que o sistema soma as parcelas e calcula quantos dias ainda restam.</small>
     </div>
+
+    <!-- Saldo do período (parcelas fracionadas) -->
+    <div id="aut-saldo-box" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:14px"></div>
 
     <!-- Tipo de Parcelamento -->
     <div style="margin-bottom:14px">
@@ -4704,6 +4714,12 @@ Coordenação de RH
           <div class="periodo-icon">📅📅</div>
           <div class="periodo-title">2 Períodos</div>
           <div class="periodo-desc">10 + 20 dias</div>
+        </div>
+        <div class="periodo-option" onclick="selecionarTipoPeriodo(6)" id="aut-per-6" title="Lança só a parcela que está sendo autorizada agora; o restante fica no saldo">
+          <div class="periodo-check">✓</div>
+          <div class="periodo-icon">✂️</div>
+          <div class="periodo-title">Só esta parcela</div>
+          <div class="periodo-desc">Dias autorizados agora; o resto fica no saldo</div>
         </div>
       </div>
     </div>
@@ -9245,6 +9261,7 @@ async function dsAssinarPades() {
 <script src="versao.js"></script>
 <script src="novidades.js"></script>
 <script src="melhorias.js"></script>
+<script src="ferias-saldo.js"></script>
 <script src="usabilidade.js"></script>
 
 </body>
