@@ -280,7 +280,12 @@
       '<div class="mx-kpi"><div class="mx-kpi-val">' + totPrem + '</div><div class="mx-kpi-lbl">Meses de férias-prêmio</div></div>' +
       '<div class="mx-kpi"><div class="mx-kpi-val">' + c.cont.length + '</div><div class="mx-kpi-lbl">Contratados (ignorados)</div></div>' +
       '<div class="mx-kpi ' + (c.semCadastro.length ? 'bad' : '') + '"><div class="mx-kpi-val">' + c.semCadastro.length + '</div><div class="mx-kpi-lbl">Não achados no sistema</div></div></div>';
-    if (c.semCadastro.length) html += '<div class="mx-note warn" style="font-size:.78rem">Não encontrei no cadastro (nem por matrícula nem por nome): ' + c.semCadastro.map(l => e(l.nome) + ' (' + e(l.mat) + ')').join('; ') + '. Esses ficam de fora; cadastre e importe de novo se precisar.</div>';
+    if (c.semCadastro.length) html += '<div class="mx-note warn" style="font-size:.78rem">Não encontrei no cadastro do Atlas (nem por matrícula nem por nome):' +
+      '<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px">' + c.semCadastro.map((l, i) =>
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>' + e(l.nome) + ' · mat. ' + e(l.mat) + (l.setor ? ' · ' + e(l.setor) : '') + (l.cargo ? ' · ' + e(l.cargo) : '') + '</span>' +
+        '<button class="btn btn-ghost btn-sm" onclick="FS.cadastrarDaPlanilha(' + i + ')">➕ Cadastrar no Atlas</button></div>').join('') + '</div>' +
+      (c.semCadastro.length > 1 ? '<button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="FS.cadastrarDaPlanilha(-1)">➕ Cadastrar todos (' + c.semCadastro.length + ')</button>' : '') +
+      '<div style="margin-top:6px">Depois de cadastrar, complete a <strong>data de admissão</strong>, o nascimento e o telefone em Servidores: a admissão é usada para somar os novos períodos de férias.</div></div>';
     if (alerta.length) html += '<div class="mx-note warn" style="font-size:.78rem">Confira: ' + alerta.map(x => e(x.l.nome) + ' → ' + e(x.s.nome) + ' (por ' + e(x.como) + ')').join('; ') + '.</div>';
     if (!dataBase) html += '<div class="mx-note warn" style="font-size:.78rem">Informe a data-base da planilha.</div>';
     html += '<div class="table-wrap" style="max-height:320px;overflow:auto"><table style="font-size:.78rem"><thead><tr><th>Mat.</th><th>Servidor (planilha → sistema)</th><th class="mx-num">Regulam. (meses)</th><th class="mx-num">Prêmio (meses)</th><th class="mx-num">Saldo em dias</th></tr></thead><tbody>' +
@@ -290,6 +295,30 @@
       '</tbody></table></div>';
     box.innerHTML = html;
     document.getElementById('fs-rh-confirmar').disabled = !(c.ok.length && dataBase);
+  };
+
+  // Cadastra no Atlas quem está na planilha do RH e não existe no sistema (i = -1: todos)
+  FS.cadastrarDaPlanilha = async function (i) {
+    if (!_previa) return;
+    const faltam = _previa.casado.semCadastro;
+    const alvo = i < 0 ? faltam.slice() : [faltam[i]].filter(Boolean);
+    if (!alvo.length) return;
+    if (!confirm('Cadastrar ' + (alvo.length === 1 ? alvo[0].nome : alvo.length + ' servidores') + ' no Atlas com os dados da planilha do RH (matrícula, nome, setor e cargo), como efetivo(s)?\n\nDepois, complete a data de admissão em Servidores.')) return;
+    const lista = DB.servidores().slice();
+    const novos = [];
+    const gerarId = () => (typeof uid === 'function' ? uid(12) : Math.random().toString(36).slice(2, 14));
+    alvo.forEach(l => {
+      if (lista.some(s => String(s.matricula).trim() === l.mat)) return;
+      const n = { id: gerarId(), matricula: l.mat, nome: l.nome.toUpperCase(), nascimento: '', admissao: '', setor: l.setor || '', cargo: l.cargo || '',
+        telefone: '', cpf: '', pis: '', vinculo: 'efetivo', feriasReg: l.reg || 0, feriasPrem: l.prem || 0, foto: '' };
+      lista.push(n); novos.push(n);
+    });
+    if (!novos.length) return toast('Já estavam cadastrados.', 'info');
+    await DB.saveServidores(lista, novos);
+    if (DB.saveLog) DB.saveLog('Cadastro', 'Cadastrou a partir da planilha do RH: ' + novos.map(n => n.nome + ' (' + n.matricula + ')').join(', '), 'servidores', novos.map(n => n.id).join(','));
+    _previa.casado = FS.casarLinhasRH(_previa.linhas);
+    FS.renderPreviaRH();
+    toast(novos.length + ' servidor(es) cadastrado(s). Complete a data de admissão em Servidores.', 'success', 7000);
   };
 
   FS.confirmarImportacaoRH = async function () {

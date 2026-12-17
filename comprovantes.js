@@ -396,18 +396,9 @@ async function compAbrirCertificado() {
   const campo = document.getElementById('comp-senha'); if (campo) campo.value = '';
 }
 
-async function compExecutar() {
-  if (_compOcupado || !_compAtual) return;
-  const lista = DB.solicitacoes();
-  const sol = lista.find(s => s.id === _compAtual);
-  if (!sol) return;
-  _compOcupado = true;
-  const btns = Array.from(document.querySelectorAll('#modal-comp button')); btns.forEach(b => { b.disabled = true; });
-  try {
-    compStatus('⏳ Abrindo o certificado...');
-    await compAbrirCertificado();
-    if (new Date() > _dsCert.validity.notAfter) throw new Error('O certificado digital está expirado. Renove-o para assinar.');
-
+// Gera, assina e guarda o comprovante de UMA solicitação (o certificado já deve estar aberto).
+// Usado pelo botão individual e pela assinatura em lote.
+async function compEmitir(sol, passo) {
     const assinante = (typeof getAssinanteAtual === 'function') ? getAssinanteAtual() : {};
     const token = (sol.comprovante && sol.comprovante.token) || compToken();
     const meta = {
@@ -418,12 +409,12 @@ async function compExecutar() {
       alertas: solAlertas(sol),
       saldoApos: sol.tipo === 'folga' && typeof saldoFolgas === 'function' ? saldoFolgas(sol.srvId) : null
     };
-    compStatus('⏳ Gerando o PDF...');
+    if (passo) passo('Gerando o PDF...');
     const gerado = await compGerarPdf(sol, meta);
-    compStatus('⏳ Assinando digitalmente...');
+    if (passo) passo('Assinando digitalmente...');
     const assinado = await dsAssinarPdfBytes(gerado.bytes, gerado.sigPlace, { motivo: 'Autorização de ' + (COMP_TIPOS[sol.tipo] || 'afastamento').toLowerCase() + ' - ' + meta.codigo });
 
-    compStatus('⏳ Guardando na pasta do servidor...');
+    if (passo) passo('Guardando na pasta do servidor...');
     const path = `${sol.srvId}/${sol.id}.pdf`;
     const { error: upErr } = await supabaseClient.storage.from(COMP_BUCKET)
       .upload(path, new Blob([assinado], { type: 'application/pdf' }), { upsert: true, contentType: 'application/pdf' });
@@ -439,6 +430,23 @@ async function compExecutar() {
     await DB.saveSolicitacao(sol);
     try { DB.saveLog('Comprovante', `Emitiu comprovante assinado ${meta.codigo} (solicitação ${sol.id})`, 'solicitacoes', sol.id); } catch (e) { /* opcional */ }
 
+    return { assinado, meta };
+}
+
+async function compExecutar() {
+  if (_compOcupado || !_compAtual) return;
+  const lista = DB.solicitacoes();
+  const sol = lista.find(s => s.id === _compAtual);
+  if (!sol) return;
+  _compOcupado = true;
+  const btns = Array.from(document.querySelectorAll('#modal-comp button')); btns.forEach(b => { b.disabled = true; });
+  try {
+    compStatus('⏳ Abrindo o certificado...');
+    await compAbrirCertificado();
+    if (new Date() > _dsCert.validity.notAfter) throw new Error('O certificado digital está expirado. Renove-o para assinar.');
+
+    const r = await compEmitir(sol, (t) => compStatus('⏳ ' + t));
+    const assinado = r.assinado, meta = r.meta;
     _compBytes = assinado;
     const srv = DB.servidores().find(s => s.id === sol.srvId) || {};
     compStatus(`✅ Comprovante <strong>${esc(meta.codigo)}</strong> assinado por <strong>${esc(docCertNome())}</strong> e disponível no portal do servidor.`, 'var(--success)');
@@ -488,3 +496,118 @@ function compAvisarWhats(solId) {
   if (tel && tel.length <= 11) tel = '55' + tel;
   window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
 }
+
+// ===================== ASSINATURA EM LOTE =====================
+// Assina de uma vez os comprovantes de todas as solicitações autorizadas que ainda não têm
+// comprovante, digitando a senha do certificado uma vez só.
+function compPendentesLote() {
+  const visiveis = new Set((typeof getServidoresAcessiveis === 'function' ? getServidoresAcessiveis() : DB.servidores()).map(s => s.id));
+  return DB.solicitacoes().filter(s => s.status === 'autorizado' && !(s.comprovante && s.comprovante.path) && visiveis.has(s.srvId))
+    .sort((a, b) => String(a.decididoEm || a.criadoEm || '').localeCompare(String(b.decididoEm || b.criadoEm || '')));
+}
+
+async function compLoteAbrir() {
+  const lista = compPendentesLote();
+  if (!lista.length) return toastMsg('Nenhum comprovante pendente de assinatura.', 'info');
+  let cofre = null;
+  try { if (typeof dsCofreLer === 'function') cofre = await dsCofreLer(); } catch (e) { cofre = null; }
+  const temCofre = !!(cofre && cofre.bytes);
+  const carregado = typeof docCertCarregado === 'function' && docCertCarregado();
+  const old = document.getElementById('modal-comp'); if (old) old.remove();
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg open'; bg.id = 'modal-comp';
+  bg.innerHTML = `
+    <div class="modal" style="max-width:620px;width:100%;max-height:92vh;overflow:auto">
+      <h3 style="margin-bottom:4px">🖋️ Assinar comprovantes em lote</h3>
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:10px">${lista.length} solicitação(ões) autorizada(s) sem comprovante. A senha do certificado é pedida uma vez só; cada PDF é assinado e fica no Portal do Servidor.</div>
+      <div style="max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-sm);margin-bottom:12px">
+        ${lista.map(s => {
+          const srv = DB.servidores().find(x => x.id === s.srvId) || {};
+          return `<label style="display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border);font-size:.8rem;cursor:pointer">
+            <input type="checkbox" class="comp-lote-item" value="${esc(s.id)}" checked style="width:auto">
+            <span style="flex:1"><strong>${esc(srv.nome || s.srvNome || '')}</strong> — ${esc((COMP_TIPOS[s.tipo] || s.tipo).toLowerCase())}</span>
+            <span id="comp-lote-st-${esc(s.id)}" style="font-size:.74rem;color:var(--muted)"></span></label>`;
+        }).join('')}
+      </div>
+      <div id="comp-cert" style="border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;margin-bottom:12px;background:var(--surface)">
+        ${carregado
+          ? `<div style="font-size:.8rem">✅ Certificado carregado: <strong>${esc(docCertNome())}</strong></div>`
+          : `<div style="font-size:.76rem;color:var(--muted);margin-bottom:8px">${temCofre ? 'Certificado salvo: <strong>' + esc(cofre.nome || '') + '</strong>. Informe só a senha.' : 'Selecione o certificado A1 (.pfx/.p12) e informe a senha.'}</div>
+             <div class="form-row cols-2">
+               ${temCofre ? '' : '<div class="field"><label>Arquivo .pfx / .p12</label><input type="file" id="comp-pfx" accept=".pfx,.p12,application/x-pkcs12"></div>'}
+               <div class="field"><label>Senha do certificado</label><input type="password" id="comp-senha" autocomplete="off" placeholder="••••••••" onkeydown="if(event.key==='Enter')compLoteExecutar()"></div>
+             </div>`}
+      </div>
+      <div id="comp-status" style="display:none;font-size:.8rem;margin-bottom:10px"></div>
+      <div class="modal-footer" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap" id="comp-botoes">
+        <button class="btn btn-ghost" onclick="compFechar()">Fechar</button>
+        <button class="btn btn-primary" id="comp-btn" onclick="compLoteExecutar()">🖋️ Assinar selecionados</button>
+      </div>
+    </div>`;
+  bg.addEventListener('mousedown', ev => { if (ev.target === bg) compFechar(); });
+  document.body.appendChild(bg);
+  _compAtual = 'lote';
+  const senha = document.getElementById('comp-senha'); if (senha) setTimeout(() => senha.focus(), 50);
+}
+
+async function compLoteExecutar() {
+  if (_compOcupado) return;
+  const ids = Array.from(document.querySelectorAll('.comp-lote-item:checked')).map(c => c.value);
+  if (!ids.length) return compStatus('Marque ao menos uma solicitação.', 'var(--warning)');
+  _compOcupado = true;
+  const btns = Array.from(document.querySelectorAll('#modal-comp button')); btns.forEach(b => { b.disabled = true; });
+  let ok = 0, falhas = 0;
+  try {
+    compStatus('⏳ Abrindo o certificado...');
+    await compAbrirCertificado();
+    if (new Date() > _dsCert.validity.notAfter) throw new Error('O certificado digital está expirado. Renove-o para assinar.');
+    document.getElementById('comp-cert').innerHTML = `<div style="font-size:.8rem">✅ Certificado carregado: <strong>${esc(docCertNome())}</strong></div>`;
+    for (let i = 0; i < ids.length; i++) {
+      const sol = DB.solicitacoes().find(s => s.id === ids[i]);
+      const st = document.getElementById('comp-lote-st-' + ids[i]);
+      if (!sol) continue;
+      try {
+        compStatus(`⏳ ${i + 1} de ${ids.length}...`);
+        await compEmitir(sol, (t) => { if (st) st.textContent = t; });
+        ok++; if (st) { st.textContent = '✅ assinado'; st.style.color = 'var(--success)'; }
+      } catch (e) {
+        falhas++; if (st) { st.textContent = '❌ ' + (e.message || e); st.style.color = 'var(--danger)'; }
+      }
+    }
+    compStatus(`✅ ${ok} comprovante(s) assinado(s)${falhas ? ` · ❌ ${falhas} com erro` : ''}. Eles já estão no Portal do Servidor.`, falhas ? 'var(--warning)' : 'var(--success)');
+    try { DB.saveLog('Comprovante', `Assinou ${ok} comprovante(s) em lote`, 'solicitacoes', ''); } catch (e) { /* opcional */ }
+  } catch (err) {
+    const senhaErrada = /mac|password|invalid|pkcs#?12/i.test(String(err && err.message));
+    compStatus('❌ ' + esc(senhaErrada ? 'Senha do certificado incorreta (ou arquivo inválido).' : (err.message || String(err))), 'var(--danger)');
+  } finally {
+    _compOcupado = false;
+    Array.from(document.querySelectorAll('#modal-comp button')).forEach(b => { b.disabled = false; });
+    if (typeof renderSolicitacoes === 'function') renderSolicitacoes();
+    compLoteBotao();
+  }
+}
+
+// Botão no topo de Solicitações, com a quantidade pendente
+function compLoteBotao() {
+  const barra = document.getElementById('sol-portal-link'); if (!barra) return;
+  let b = document.getElementById('btn-comp-lote');
+  const n = compPendentesLote().length;
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'btn-comp-lote'; b.className = 'btn btn-primary btn-sm';
+    b.onclick = compLoteAbrir;
+    barra.insertBefore(b, barra.firstChild);
+  }
+  b.style.display = n ? '' : 'none';
+  b.textContent = '🖋️ Assinar comprovantes pendentes (' + n + ')';
+}
+(function () {
+  const instalar = function () {
+    if (typeof window.renderSolicitacoes === 'function' && !window.renderSolicitacoes.__lote) {
+      const orig = window.renderSolicitacoes;
+      window.renderSolicitacoes = function () { const r = orig.apply(this, arguments); try { compLoteBotao(); } catch (e) { /* tela fechada */ } return r; };
+      window.renderSolicitacoes.__lote = true;
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalar); else setTimeout(instalar, 0);
+})();

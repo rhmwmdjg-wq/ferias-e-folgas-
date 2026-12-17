@@ -9,9 +9,21 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.12.0';
+var ATLAS_VERSAO = '2.13.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.13.0',
+    data: '17/12/2026',
+    itens: [
+      'Relatório Mensal (menu Relatórios): férias, folgas, horas extras, atestados enviados ao RH, solicitações, cobertura das unidades e saldos de férias do mês, pronto para imprimir/PDF.',
+      'Avisos de Férias (menu Férias e Folgas): quem começa férias nos próximos dias e quem volta amanhã, com a mensagem pronta para o WhatsApp do servidor.',
+      'Backup automático toda semana (domingo, 3h) numa pasta privada; em Backup e Exportação dá para baixar ou gerar na hora.',
+      'Logs de auditoria passam a ser gravados na nuvem (antes ficavam só no navegador).',
+      'Importação do RH: botão para cadastrar no Atlas quem está na planilha e falta no sistema.',
+      'Solicitações: "Assinar comprovantes pendentes" assina vários comprovantes de uma vez, com uma senha só.'
+    ]
+  },
   {
     versao: '2.12.0',
     data: '17/12/2026',
