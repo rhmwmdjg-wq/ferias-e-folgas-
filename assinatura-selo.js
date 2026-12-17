@@ -172,15 +172,15 @@
     let cx = tx; for (const ch of rotulo) { ctx.fillText(ch, cx, 92); cx += ctx.measureText(ch).width + 3.2; }
 
     // Selo "ICP-Brasil" em destaque, no canto superior direito
-    ctx.font = sans('800')(30);
-    const icp = 'ICP-Brasil', pw = ctx.measureText(icp).width + 74, ph = 50;
-    const px = W - 52 - pw, py = 54;
+    ctx.font = sans('800')(46);
+    const icp = 'ICP-Brasil', pw = ctx.measureText(icp).width + 108, ph = 76;
+    const px = W - 46 - pw, py = 34;
     cartao(ctx, px, py, pw, ph, ph / 2);
     ctx.fillStyle = '#ecfdf5'; ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = verde; ctx.stroke();
-    selinho(ctx, px + 27, py + ph / 2, 14, verde);
+    ctx.lineWidth = 3.5; ctx.strokeStyle = verde; ctx.stroke();
+    selinho(ctx, px + 40, py + ph / 2, 22, verde);
     ctx.fillStyle = verde; ctx.textBaseline = 'middle';
-    ctx.fillText(icp, px + 50, py + ph / 2 + 1);
+    ctx.fillText(icp, px + 74, py + ph / 2 + 2);
     ctx.textBaseline = 'alphabetic';
 
     ctx.fillStyle = tinta;

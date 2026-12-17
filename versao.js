@@ -9,13 +9,13 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.9.2';
+var ATLAS_VERSAO = '2.9.3';
 
 var ATLAS_NOVIDADES = [
   {
     versao: '2.9.2',
     data: '17/12/2026',
-    itens: ['Selo da assinatura: "ICP-Brasil" agora aparece em destaque, num selo verde no canto superior direito.']
+    itens: ['Selo da assinatura: "ICP-Brasil" agora aparece em destaque, num selo verde grande no canto superior direito.']
   },
   {
     versao: '2.9.1',
