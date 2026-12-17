@@ -87,8 +87,25 @@ function autAtualizarSaldoBox() {
   const prox = tipo === 'anual' ? FS.proximasPermitidas(sd.diasUsados).filter(n => n <= sd.saldo) : [];
   const comboOk = tipo !== 'anual' || FS.combinacaoOk(sd.diasUsados.concat(novos));
   const cor = restante < 0 ? 'var(--danger)' : 'var(--success)';
+  const tot = FS.saldoTotal ? FS.saldoTotal(srvId, tipo) : null;
+  let htmlTot = '';
+  if (tot) {
+    const novosNaBase = autTipoPeriodo
+      ? autDiasPorPeriodo(autTipoPeriodo).reduce((a, n, i) => { const ini = document.getElementById('aut-inicio-' + (i + 1))?.value; return a + (n > 0 && (!ini || ini >= tot.dataBase) ? n : 0); }, 0) : 0;
+    const fica = tot.saldo - novosNaBase;
+    htmlTot = '<div style="font-weight:700;margin-bottom:6px">📄 Saldo acumulado (RH de ' + fmtDate(tot.dataBase) + ')</div>' +
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-bottom:10px">' +
+      '<span>RH: <strong>' + tot.meses + (tot.meses === 1 ? ' mês' : ' meses') + ' (' + tot.inicial + ' dias)</strong></span>' +
+      '<span>Autorizado desde então: <strong>' + tot.usado + '</strong></span>' +
+      '<span>Saldo antes: <strong>' + tot.saldo + '</strong></span>' +
+      (novosNaBase ? '<span>Fica restando: <strong style="color:' + (fica < 0 ? 'var(--danger)' : 'var(--success)') + '">' + fica + ' dias (' + FS.fmtMeses(fica) + ')</strong></span>' : '') +
+      '</div>' + (fica < 0 ? '<div style="color:var(--danger);font-size:.78rem;margin:-4px 0 10px">⛔ Ultrapassa o saldo acumulado informado pelo RH.</div>' : '');
+  } else if (FS.baseRH && FS.baseRH()) {
+    htmlTot = '<div style="color:var(--warning,#d97706);font-size:.78rem;margin-bottom:8px">⚠️ Servidor fora da planilha de saldo do RH: não há saldo acumulado para conferir.</div>';
+  }
   box.style.display = 'block';
-  box.innerHTML =
+  if (tot && !ref) { box.innerHTML = htmlTot + '<div style="font-size:.74rem;color:var(--muted)">Informe o período aquisitivo se quiser controlar também a divisão das parcelas por período (15+15, 10+10+10…).</div>'; return; }
+  box.innerHTML = htmlTot +
     '<div style="font-weight:700;margin-bottom:6px">🌴 Saldo do período ' + esc(ref ? FS.normRef(ref) : '(não informado)') + '</div>' +
     (!ref ? '<div style="color:var(--danger);font-size:.78rem;margin-bottom:6px">Informe o período aquisitivo para o sistema controlar o saldo das parcelas.</div>' : '') +
     '<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem">' +
@@ -253,7 +270,15 @@ async function gerarAutorizacaoFerias() {
     const sd = FS.saldoDoPeriodo(srv.id, tipoSaldo, periodoRef, repetidas);
     const novos = periodos.filter(p => p.inicio).map(p => p.dias);
     const soma = novos.reduce((a, n) => a + n, 0);
-    if (!periodoRef && !confirm('O período aquisitivo de referência não foi informado. Sem ele o sistema não consegue controlar quantos dias ainda restam.\n\nContinuar mesmo assim?')) return;
+    const tot = FS.saldoTotal ? FS.saldoTotal(srv.id, tipoSaldo) : null;
+    if (tot) {
+      const naBase = periodos.filter(p => p.inicio && p.inicio >= tot.dataBase).reduce((a, p) => a + p.dias, 0);
+      const jaContadas = DB.programacoes().filter(p => repetidas.includes(p.id) && p.inicio >= tot.dataBase).reduce((a, p) => a + FS.diasEntre(p.inicio, p.fim), 0);
+      if (naBase - jaContadas > tot.saldo) {
+        return toastMsg('Esta autorização tem ' + naBase + ' dia(s), mas o saldo acumulado do RH (planilha de ' + fmtDate(tot.dataBase) + ') é de ' + tot.saldo + ' dia(s). Ajuste os dias ou confira com o RH.', 'error', 9000);
+      }
+    }
+    if (!periodoRef && !tot && !confirm('O período aquisitivo de referência não foi informado. Sem ele o sistema não consegue controlar quantos dias ainda restam.\n\nContinuar mesmo assim?')) return;
     if (periodoRef && soma > sd.saldo) {
       return toastMsg('Esta autorização tem ' + soma + ' dia(s), mas o período ' + sd.ref + ' só tem ' + sd.saldo + ' dia(s) de saldo (já autorizados: ' + sd.usado + '). Ajuste os dias ou o período.', 'error', 8000);
     }
@@ -294,9 +319,13 @@ async function gerarAutorizacaoFerias() {
 
   fecharModal('modal-autorizacao');
   let saldoMsg = '';
-  if (typeof FS !== 'undefined' && periodoRef) {
-    const sdDepois = FS.saldoDoPeriodo(srv.id, tipoFerias === 'premio' ? 'premio' : 'anual', periodoRef);
-    saldoMsg = ' Saldo do período ' + sdDepois.ref + ': ' + sdDepois.saldo + ' dia(s).';
+  if (typeof FS !== 'undefined') {
+    const totDepois = FS.saldoTotal ? FS.saldoTotal(srv.id, tipoFerias === 'premio' ? 'premio' : 'anual') : null;
+    if (totDepois) saldoMsg = ' Saldo acumulado restante: ' + totDepois.saldo + ' dia(s) (' + FS.fmtMeses(totDepois.saldo) + ').';
+    else if (periodoRef) {
+      const sdDepois = FS.saldoDoPeriodo(srv.id, tipoFerias === 'premio' ? 'premio' : 'anual', periodoRef);
+      saldoMsg = ' Saldo do período ' + sdDepois.ref + ': ' + sdDepois.saldo + ' dia(s).';
+    }
   }
   toastMsg('Autorização salva! ' + descreverVinculoAutorizacao(vinc) + saldoMsg, 'success', 7000);
   if (typeof FS !== 'undefined') FS.atualizarTelas();

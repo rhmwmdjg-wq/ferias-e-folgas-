@@ -9,9 +9,19 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.7.0';
+var ATLAS_VERSAO = '2.8.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.8.0',
+    data: '17/12/2026',
+    itens: [
+      'Saldo acumulado do RH: em Painel de Saldos → 📥 Importar saldo do RH, carregue a planilha do RH (meses de férias regulamentares e de férias-prêmio por servidor). Contratados são ignorados.',
+      'A partir da data-base da planilha, cada parcela autorizada abate do saldo do servidor (meses × 30 dias). O painel mostra o saldo atual de cada um, em dias e meses.',
+      'Na autorização aparece o saldo acumulado do servidor, e o sistema bloqueia uma autorização maior que esse saldo. O extrato mostra o saldo do RH, o que já foi autorizado e o que resta.',
+      'Quando o RH mandar uma planilha nova, é só importar de novo com a nova data-base.'
+    ]
+  },
   {
     versao: '2.7.0',
     data: '17/12/2026',
