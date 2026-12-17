@@ -171,6 +171,18 @@
     const rotulo = 'ASSINADO DIGITALMENTE';
     let cx = tx; for (const ch of rotulo) { ctx.fillText(ch, cx, 92); cx += ctx.measureText(ch).width + 3.2; }
 
+    // Selo "ICP-Brasil" em destaque, no canto superior direito
+    ctx.font = sans('800')(30);
+    const icp = 'ICP-Brasil', pw = ctx.measureText(icp).width + 74, ph = 50;
+    const px = W - 52 - pw, py = 54;
+    cartao(ctx, px, py, pw, ph, ph / 2);
+    ctx.fillStyle = '#ecfdf5'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = verde; ctx.stroke();
+    selinho(ctx, px + 27, py + ph / 2, 14, verde);
+    ctx.fillStyle = verde; ctx.textBaseline = 'middle';
+    ctx.fillText(icp, px + 50, py + ph / 2 + 1);
+    ctx.textBaseline = 'alphabetic';
+
     ctx.fillStyle = tinta;
     caber(ctx, nomeCurto(d.nome), cursiva, 92, largura, 40);
     ctx.fillText(nomeCurto(d.nome), tx - 4, 190);
@@ -186,7 +198,7 @@
       ctx.fillStyle = '#475569'; caber(ctx, d.cargo, sans('500'), 23, largura, 14);
       ctx.fillText(d.cargo, tx, y); y += 38;
     }
-    const rodape = [dataTxt, d.docTxt, 'ICP-Brasil'].filter(Boolean).join('   ·   ');
+    const rodape = [dataTxt, d.docTxt].filter(Boolean).join('   ·   ');
     ctx.fillStyle = cinza; caber(ctx, rodape, sans('400'), 20, largura, 13);
     ctx.fillText(rodape, tx, d.cargo ? y : 300);
     if (!d.cargo) {
