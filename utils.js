@@ -55,11 +55,14 @@ async function sairSistema() {
   }
 }
 
+// Servidor ativo? (aposentados e demitidos saem das listas; o histórico continua no banco)
+function servidorAtivo(s) { return !s || !s.situacao || s.situacao === 'ativo'; }
+
 function getServidoresAcessiveis() {
   const sessaoStr = sessionStorage.getItem('ferias_sessao');
   if (!sessaoStr) return [];
   const sessao = JSON.parse(sessaoStr);
-  const servidores = DB.servidores();
+  const servidores = window.__atlasIncluirDesligados ? DB.servidores() : DB.servidores().filter(servidorAtivo);
   if (sessao.role === 'admin') return servidores;
   if (sessao.role === 'gestor' && sessao.setores && sessao.setores.length) {
     return servidores.filter(s => sessao.setores.includes(s.setor));

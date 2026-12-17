@@ -9,9 +9,18 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.13.1';
+var ATLAS_VERSAO = '2.14.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.14.0',
+    data: '17/12/2026',
+    itens: [
+      'Cadastro do servidor: novo campo Situação (Ativo, Aposentado ou Demitido/exonerado), com a data e uma observação.',
+      'Quem é aposentado ou demitido sai das listas, painéis, pendências, escalas, cobertura e avisos, mas o histórico fica guardado. Em Servidores, marque "Ver aposentados e demitidos" para consultá-los.',
+      'Ao marcar o desligamento, o sistema oferece retirar as férias programadas a partir da data e encerrar os pedidos pendentes. O servidor desligado não entra mais no Portal do Servidor.'
+    ]
+  },
   {
     versao: '2.13.1',
     data: '17/12/2026',

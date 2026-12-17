@@ -754,7 +754,7 @@ function verificarConflitosSetorFuncao(srvId, periodos) {
   const srv = DB.servidores().find(function(s) { return s.id === srvId; });
   if (!srv || !srv.setor || !srv.cargo) return [];
   const conflitos = [];
-  const outros = DB.servidores().filter(function(s) { return s.id !== srvId && s.setor === srv.setor && s.cargo === srv.cargo; });
+  const outros = DB.servidores().filter(function(s) { return s.id !== srvId && s.setor === srv.setor && s.cargo === srv.cargo && (typeof servidorAtivo !== 'function' || servidorAtivo(s)); });
   for (let i = 0; i < outros.length; i++) {
     const outro = outros[i];
     const progs = getProgramacoesAcessiveis().filter(function(p) { return p.srvId === outro.id; });

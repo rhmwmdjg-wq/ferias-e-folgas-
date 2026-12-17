@@ -230,7 +230,7 @@ async function psSair() {
 async function psCarregar(avisar) {
   const id = ps.srvId;
   const [s, f, h, p, q, a, c, sf] = await Promise.all([
-    sb.from('servidores').select('id,matricula,nome,nascimento,admissao,setor,cargo,telefone,vinculo,feriasReg,feriasPrem,foto').eq('id', id).maybeSingle(),
+    sb.from('servidores').select('*').eq('id', id).maybeSingle(),
     sb.from('folgas').select('*').eq('srvId', id),
     sb.from('banco_horas').select('*').eq('srvId', id),
     sb.from('programacoes').select('*').eq('srvId', id),
@@ -242,6 +242,11 @@ async function psCarregar(avisar) {
   if (s.error && /JWT|jwt|401/.test(s.error.message || '')) { await psSair(); return; }
   if (!s.data) {
     toast('Seu cadastro não foi encontrado. Procure a Coordenação.', 'erro', 6000);
+    await psSair();
+    return;
+  }
+  if (s.data.situacao && s.data.situacao !== 'ativo') {
+    toast('Seu cadastro consta como ' + (s.data.situacao === 'aposentado' ? 'aposentado(a)' : 'desligado(a)') + '. Em caso de dúvida, procure a Coordenação.', 'erro', 7000);
     await psSair();
     return;
   }

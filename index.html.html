@@ -2456,6 +2456,14 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
         </div>
         <input type="hidden" id="f-vinculo" value="efetivo">
       </div>
+      <div class="field"><label>Situação</label>
+        <select id="f-situacao" onchange="srvSituacaoMudou()">
+          <option value="ativo">Ativo</option>
+          <option value="aposentado">Aposentado(a)</option>
+          <option value="demitido">Demitido(a) / exonerado(a)</option>
+        </select></div>
+      <div class="field" id="f-deslig-box" style="display:none"><label>Data do desligamento *</label><input id="f-desligado-em" type="date"></div>
+      <div class="field" id="f-deslig-obs-box" style="display:none"><label>Observação <small>(ex.: nº da portaria)</small></label><input id="f-deslig-obs" type="text" maxlength="200"></div>
       <div class="field"><label>Férias Regulamentares Acumuladas</label><input id="f-ferias-reg" type="number" min="0" placeholder="0" value="0"></div>
       <div class="field"><label>Férias Prêmio Acumuladas</label><input id="f-ferias-prem" type="number" min="0" placeholder="0" value="0"></div>
     </div>
@@ -2484,6 +2492,7 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
   <div class="search-bar">
     <input id="busca-servidor" type="text" placeholder="🔍 Buscar por nome, matrícula ou setor..." oninput="renderTabela()">
     <select id="filtro-setor" onchange="renderTabela()"><option value="">Todos os Setores</option></select>
+    <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;white-space:nowrap;cursor:pointer"><input type="checkbox" id="srv-ver-desligados" style="width:auto" onchange="currentPage=1;renderTabela()"> Ver aposentados e demitidos</label>
   </div>
   <div class="mx-count" id="srv-contagem"></div>
 
