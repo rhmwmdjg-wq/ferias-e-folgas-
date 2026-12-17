@@ -99,7 +99,7 @@ function autAtualizarSaldoBox() {
       '<span>Autorizado desde então: <strong>' + tot.usado + '</strong></span>' +
       '<span>Saldo antes: <strong>' + tot.saldo + '</strong></span>' +
       (novosNaBase ? '<span>Fica restando: <strong style="color:' + (fica < 0 ? 'var(--danger)' : 'var(--success)') + '">' + fica + ' dias (' + FS.fmtMeses(fica) + ')</strong></span>' : '') +
-      '</div>' + (fica < 0 ? '<div style="color:var(--danger);font-size:.78rem;margin:-4px 0 10px">⛔ Ultrapassa o saldo acumulado informado pelo RH.</div>' : '');
+      '</div>' + (fica < 0 ? '<div style="color:var(--danger);font-size:.78rem;margin:-4px 0 10px">⚠️ Ultrapassa o saldo acumulado da planilha do RH. Só emita se o servidor completou novo período depois de ' + fmtDate(tot.dataBase) + '.</div>' : '');
   } else if (FS.baseRH && FS.baseRH()) {
     htmlTot = '<div style="color:var(--warning,#d97706);font-size:.78rem;margin-bottom:8px">⚠️ Servidor fora da planilha de saldo do RH: não há saldo acumulado para conferir.</div>';
   }
@@ -274,9 +274,8 @@ async function gerarAutorizacaoFerias() {
     if (tot) {
       const naBase = periodos.filter(p => p.inicio && p.inicio >= tot.dataBase).reduce((a, p) => a + p.dias, 0);
       const jaContadas = DB.programacoes().filter(p => repetidas.includes(p.id) && p.inicio >= tot.dataBase).reduce((a, p) => a + FS.diasEntre(p.inicio, p.fim), 0);
-      if (naBase - jaContadas > tot.saldo) {
-        return toastMsg('Esta autorização tem ' + naBase + ' dia(s), mas o saldo acumulado do RH (planilha de ' + fmtDate(tot.dataBase) + ') é de ' + tot.saldo + ' dia(s). Ajuste os dias ou confira com o RH.', 'error', 9000);
-      }
+      if (naBase - jaContadas > tot.saldo && !confirm('Esta autorização tem ' + naBase + ' dia(s), mas o saldo acumulado do servidor pela planilha do RH de ' + fmtDate(tot.dataBase) + ' é de ' + tot.saldo + ' dia(s).\n\n' +
+          'Se ele completou um novo período depois dessa data (ainda não contado pelo RH), pode emitir: o saldo fica negativo até a próxima planilha do RH.\n\nEmitir mesmo assim?')) return;
     }
     if (!periodoRef && !tot && !confirm('O período aquisitivo de referência não foi informado. Sem ele o sistema não consegue controlar quantos dias ainda restam.\n\nContinuar mesmo assim?')) return;
     if (periodoRef && soma > sd.saldo) {

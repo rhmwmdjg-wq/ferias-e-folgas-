@@ -9,9 +9,14 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.8.0';
+var ATLAS_VERSAO = '2.8.1';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.8.1',
+    data: '17/12/2026',
+    itens: ['Autorização acima do saldo do RH agora pede confirmação em vez de bloquear (para quem completou novo período depois da data da planilha).']
+  },
   {
     versao: '2.8.0',
     data: '17/12/2026',
