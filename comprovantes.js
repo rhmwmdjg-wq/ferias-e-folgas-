@@ -79,6 +79,18 @@ function solDiasEntre(de, ate) {
 }
 function solDataPedido(sol) { return String(sol.recebidoEm || sol.criadoEm || new Date().toISOString()).slice(0, 10); }
 
+// Saldo de férias do servidor no início do pedido (planilha do RH + novos períodos − autorizado)
+function solSaldoFerias(sol) {
+  if (sol.tipo === 'folga' || typeof FS === 'undefined' || !FS.saldoTotal) return null;
+  const per = (sol.periodos && sol.periodos.length) ? sol.periodos : (sol.inicio ? [{ inicio: sol.inicio, fim: sol.fim }] : []);
+  if (!per.length) return null;
+  const inicio = per.map(x => x.inicio).sort()[0];
+  const t = FS.saldoTotal(sol.srvId, sol.tipo === 'ferias_premio' ? 'premio' : 'anual', null, inicio);
+  if (!t) return null;
+  const pedido = per.reduce((a, x) => a + (Number(x.dias) || FS.diasEntre(x.inicio, x.fim)), 0);
+  return { saldo: t.saldo, pedido, inicio, proximo: t.proximo };
+}
+
 // Recalcula os alertas com os dados do sistema (não depende do que o aparelho do servidor mandou).
 function solAlertas(sol) {
   const p = solPrazos();
@@ -103,8 +115,13 @@ function solAlertas(sol) {
     const programadas = DB.programacoes().filter(pr => pr.srvId === sol.srvId && pr.tipo === progTipo && pr.solId !== sol.id).map(pr => pr.inicio);
     const fora = per.filter(x => !programadas.includes(x.inicio));
     if (fora.length && sol.status === 'pendente') al.push({ tipo: 'programacao', msg: `Fora da programação de férias: ${fora.map(x => fmtDate(x.inicio)).join(', ')}.` });
-    const abertos = Number(sol.tipo === 'ferias_premio' ? srv.feriasPrem : srv.feriasReg) || 0;
-    if (abertos <= 0 && sol.status === 'pendente') al.push({ tipo: 'periodo', msg: `Sem período de ${sol.tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em aberto no cadastro.` });
+    const sf = solSaldoFerias(sol);
+    if (sf) {
+      if (sol.status === 'pendente' && sf.pedido > sf.saldo) al.push({ tipo: 'saldoFerias', msg: `Pedido de ${sf.pedido} dias, mas o saldo de ${sol.tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em ${fmtDate(sf.inicio)} será de ${sf.saldo} dia(s)${sf.proximo ? ` (próximo período em ${fmtDate(sf.proximo)})` : ''}.` });
+    } else {
+      const abertos = Number(sol.tipo === 'ferias_premio' ? srv.feriasPrem : srv.feriasReg) || 0;
+      if (abertos <= 0 && sol.status === 'pendente') al.push({ tipo: 'periodo', msg: `Sem período de ${sol.tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em aberto no cadastro.` });
+    }
     if (String(srv.vinculo || 'efetivo').toLowerCase() !== 'efetivo') al.push({ tipo: 'vinculo', msg: 'Servidor contratado: a programação de férias do município é só para efetivos.' });
   }
   // Alertas gravados no pedido (ex.: o servidor confirmou ciência) que não foram recalculados aqui
@@ -112,14 +129,17 @@ function solAlertas(sol) {
   return al;
 }
 
-const SOL_ALERTA_ROTULO = { prazo: '⏰ Fora do prazo', saldo: '➖ Saldo devedor', programacao: '📅 Fora da programação', periodo: '📂 Sem período em aberto', vinculo: '👤 Contratado' };
+const SOL_ALERTA_ROTULO = { prazo: '⏰ Fora do prazo', saldo: '➖ Saldo devedor', saldoFerias: '🌴 Sem saldo de férias', programacao: '📅 Fora da programação', periodo: '📂 Sem período em aberto', vinculo: '👤 Contratado' };
 function solAlertasHtml(sol) {
   const al = solAlertas(sol);
-  if (!al.length) return '';
+  const sf = sol.status === 'pendente' ? solSaldoFerias(sol) : null;
+  const okSaldo = sf && sf.pedido <= sf.saldo
+    ? `<div style="margin:6px 0;font-size:.76rem;color:var(--success)">🌴 <strong>Com saldo</strong> — ${sf.saldo} dia(s) disponíveis em ${fmtDate(sf.inicio)}; o pedido tem ${sf.pedido}.</div>` : '';
+  if (!al.length) return okSaldo;
   return `<div style="margin:6px 0;padding:8px;border-radius:6px;background:rgba(245,183,49,.12);border:1px solid rgba(245,183,49,.45);font-size:.76rem;line-height:1.45">
     ${al.map(a => `<div><strong>${SOL_ALERTA_ROTULO[a.tipo] || '⚠️'}</strong> — ${esc(a.msg)}</div>`).join('')}
     ${sol.status === 'pendente' && Array.isArray(sol.alertas) && sol.alertas.length ? '<div style="color:var(--muted);margin-top:3px">O servidor declarou ciência destes alertas no portal.</div>' : ''}
-  </div>`;
+  </div>` + okSaldo;
 }
 
 // Antes de autorizar: confirma os alertas.

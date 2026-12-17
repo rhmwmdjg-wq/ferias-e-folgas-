@@ -229,14 +229,15 @@ async function psSair() {
 // ===================== DADOS =====================
 async function psCarregar(avisar) {
   const id = ps.srvId;
-  const [s, f, h, p, q, a, c] = await Promise.all([
+  const [s, f, h, p, q, a, c, sf] = await Promise.all([
     sb.from('servidores').select('id,matricula,nome,nascimento,admissao,setor,cargo,telefone,vinculo,feriasReg,feriasPrem,foto').eq('id', id).maybeSingle(),
     sb.from('folgas').select('*').eq('srvId', id),
     sb.from('banco_horas').select('*').eq('srvId', id),
     sb.from('programacoes').select('*').eq('srvId', id),
     sb.from('solicitacoes').select('*').eq('srvId', id),
     sb.from('autorizacoes').select('id,tipoFerias,periodos,tipoParc,dataEmissao,textoAutorizacao,coordenador,coordenadorCargo,srvNome,srvMatricula,srvCargo,srvSetor,srvAdmissao,obs').eq('srvId', id),
-    sb.from('configuracoes').select('valor').eq('chave', 'prazosDecreto').maybeSingle()
+    sb.from('configuracoes').select('valor').eq('chave', 'prazosDecreto').maybeSingle(),
+    sb.rpc('atlas_meu_saldo_ferias')
   ]);
   if (s.error && /JWT|jwt|401/.test(s.error.message || '')) { await psSair(); return; }
   if (!s.data) {
@@ -254,6 +255,7 @@ async function psCarregar(avisar) {
   let pz = c && c.data ? c.data.valor : null;
   if (typeof pz === 'string') { try { pz = JSON.parse(pz); } catch (e) { pz = null; } }
   ps.prazos = pz && typeof pz === 'object' ? pz : null;
+  ps.saldoRH = sf && !sf.error && sf.data && sf.data.item ? sf.data : null;
   psRenderTudo();
   if (avisar) toast('Dados atualizados.', 'ok');
 }
@@ -432,16 +434,67 @@ function psRenderHoras() {
   $('lista-folgas').innerHTML = fs.length ? fs.map(itemFolga).join('') : '<div class="vazio">Nenhum lançamento de folga.</div>';
 }
 
+// ===================== SALDO DE FÉRIAS =====================
+// Mesmo cálculo do Atlas: meses da planilha do RH × 30, + 30 dias a cada aniversário de
+// admissão depois da data da planilha (só regulamentares), − parcelas autorizadas desde então.
+function aniversarios(adm, depois, ate) {
+  const a = dt(adm), d0 = dt(depois), d1 = dt(ate);
+  if (isNaN(a) || isNaN(d0) || isNaN(d1)) return [];
+  const out = [];
+  for (let ano = d0.getFullYear(); ano <= d1.getFullYear() + 1; ano++) {
+    if (ano <= a.getFullYear()) continue;
+    const x = new Date(ano, a.getMonth(), a.getDate());
+    if (x.getMonth() !== a.getMonth()) x.setDate(0);
+    if (x > d0 && x <= d1) out.push(iso(x));
+  }
+  return out;
+}
+function diasParcela(p) { return Math.round((dt(progFim(p)) - dt(p.inicio)) / 86400000) + 1; }
+function saldoFerias(tipo, ate) {
+  const b = ps.saldoRH; if (!b || !b.item) return null;
+  const meses = Number(tipo === 'premio' ? b.item.prem : b.item.reg) || 0;
+  const hj = iso(hoje());
+  const lim = ate && ate > hj ? ate : hj;
+  const novos = tipo === 'anual' && ps.srv.admissao ? aniversarios(ps.srv.admissao, b.dataBase, lim) : [];
+  const prox = tipo === 'anual' && ps.srv.admissao ? (aniversarios(ps.srv.admissao, lim, (Number(lim.slice(0, 4)) + 2) + '-12-31')[0] || '') : '';
+  const pars = ps.progs.filter(p => (p.tipo === 'premio' ? 'premio' : 'anual') === tipo && p.inicio && p.inicio >= b.dataBase);
+  const usado = pars.filter(p => p.autorizado || p.concluido).reduce((a, p) => a + diasParcela(p), 0);
+  const previsto = pars.filter(p => !p.autorizado && !p.concluido).reduce((a, p) => a + diasParcela(p), 0);
+  const total = meses * 30 + novos.length * 30;
+  return { meses, inicial: meses * 30, novos, proximo: prox, total, usado, previsto, saldo: total - usado, dataBase: b.dataBase };
+}
+function fmtMeses(d) { const m = Math.floor(Math.abs(d) / 30), r = Math.abs(d) % 30; const t = [m ? m + (m === 1 ? ' mês' : ' meses') : '', r || !m ? r + (r === 1 ? ' dia' : ' dias') : ''].filter(Boolean).join(' e '); return (d < 0 ? '− ' : '') + t; }
+
 function psRenderFerias() {
   const s = ps.srv;
   const res = $('ferias-resumo');
   if (!ehEfetivo()) {
     res.innerHTML = 'A programação de férias do município é feita para servidores <b>efetivos</b>. Seu vínculo é <b>contratado</b>: em caso de dúvida, fale com a Coordenação.';
   } else {
-    const reg = Number(s.feriasReg) || 0; const prem = Number(s.feriasPrem) || 0;
-    res.innerHTML = `Admissão: <b>${fmtData(s.admissao)}</b><br>
-      Períodos de férias regulamentares em aberto: <b>${reg}</b><br>
-      Períodos de férias-prêmio em aberto: <b>${prem}</b>`;
+    const r = saldoFerias('anual'), pm = saldoFerias('premio');
+    // Saldo negativo hoje que se resolve com o período que se completa antes das próximas férias
+    if (r && r.saldo < 0) {
+      const hj2 = iso(hoje());
+      const fut = ps.progs.filter(p => (p.tipo !== 'premio') && (p.autorizado || p.concluido) && p.inicio > hj2).map(p => p.inicio).sort();
+      if (fut.length) { const r2 = saldoFerias('anual', fut[fut.length - 1]); if (r2 && r2.saldo >= 0 && r2.novos.length) r.cobertoEm = r2.novos[r2.novos.length - 1]; }
+    }
+    if (r || pm) {
+      const bloco = (rot, t) => !t ? '' : `<div class="saldo-ferias">
+        <div class="sf-rot">${rot}</div>
+        <div class="sf-val ${t.saldo < 0 ? 'negativo' : ''}">${t.saldo} <small>dias</small></div>
+        <div class="sf-mini">${fmtMeses(t.saldo)}${t.saldo < 0 ? (t.cobertoEm ? ` · fica em dia em ${fmtData(t.cobertoEm)}, com o novo período` : ' · autorizado além do saldo') : ''}</div>
+        <div class="sf-det">RH em ${fmtData(t.dataBase)}: ${t.inicial} dias${t.novos.length ? ` · + ${t.novos.length * 30} de novo(s) período(s) (${t.novos.map(fmtData).join(', ')})` : ''}${t.usado ? ` · − ${t.usado} autorizados` : ''}${t.previsto ? ` · ${t.previsto} só programados` : ''}</div>
+        ${t.proximo ? `<div class="sf-det">📅 Próximo período completo em <b>${fmtData(t.proximo)}</b> (+30 dias)</div>` : ''}
+      </div>`;
+      res.innerHTML = `<div style="margin-bottom:6px">Admissão: <b>${fmtData(s.admissao)}</b></div>
+        <div class="saldo-ferias-grade">${bloco('🌴 Férias regulamentares', r)}${bloco('🏆 Férias-prêmio', pm)}</div>
+        <div class="sf-det" style="margin-top:6px">Saldo = planilha do RH + períodos completados depois dela − férias já autorizadas. Dúvidas, fale com a Coordenação.</div>`;
+    } else {
+      const reg = Number(s.feriasReg) || 0; const prem = Number(s.feriasPrem) || 0;
+      res.innerHTML = `Admissão: <b>${fmtData(s.admissao)}</b><br>
+        Períodos de férias regulamentares em aberto: <b>${reg}</b><br>
+        Períodos de férias-prêmio em aberto: <b>${prem}</b>`;
+    }
   }
   const hj = iso(hoje());
   const pr = ps.progs.slice().sort((a, b) => String(b.inicio || '').localeCompare(String(a.inicio || '')));
@@ -450,7 +503,7 @@ function psRenderFerias() {
     const tag = p.autorizado ? '<span class="tag tag-ok">AUTORIZADA</span>' : passou ? '<span class="tag tag-info">CONCLUÍDA</span>' : '<span class="tag tag-info">PREVISTA</span>';
     return `<div class="item"><div class="item-topo"><div>
       <div class="item-titulo">${p.tipo === 'premio' ? '🏆 Férias-prêmio' : '🌴 Férias regulamentares'}</div>
-      <div class="item-sub">${fmtData(p.inicio)} a ${fmtData(progFim(p))}${p.retorno ? ` · retorno ${fmtData(p.retorno)}` : ''}</div></div>${tag}</div></div>`;
+      <div class="item-sub">${fmtData(p.inicio)} a ${fmtData(progFim(p))} · <b>${diasParcela(p)} dias</b>${p.retorno ? ` · retorno ${fmtData(p.retorno)}` : ''}</div></div>${tag}</div></div>`;
   }).join('') : '<div class="vazio">Nenhuma férias programada.</div>';
 
   const la = $('lista-autorizacoes');
@@ -568,7 +621,7 @@ function alertasFolga() {
   if (cedo.length) al.push({ tipo: 'prazo', msg: `Fora do prazo do ${p.decreto}: ${cedo.map(fmtData).join(', ')} com menos de ${p.folgaDiasUteis} dia(s) útil(eis) de antecedência.` });
   if (total > 0 && total > disponivel) {
     const dev = total - Math.max(0, disponivel);
-    al.push({ tipo: 'saldo', msg: `Saldo insuficiente: se for autorizado, você ficará devendo ${fmtDias(dev)} dia(s) de folga, a compensar depois.` });
+    al.push({ tipo: 'saldoFerias', msg: `Saldo insuficiente: se for autorizado, você ficará devendo ${fmtDias(dev)} dia(s) de folga, a compensar depois.` });
   }
   return al;
 }
@@ -679,13 +732,29 @@ function alertasFerias() {
   const programadas = ps.progs.filter(x => !x.autorizado && x.tipo === progTipo).map(x => x.inicio);
   const fora = per.filter(x => !programadas.includes(x.inicio));
   if (fora.length) al.push({ tipo: 'programacao', msg: `Fora da programação de férias: ${fora.map(x => fmtData(x.inicio)).join(', ')} não está na sua programação. Depende de autorização da Coordenação.` });
-  const abertos = Number(tipo === 'ferias_premio' ? ps.srv.feriasPrem : ps.srv.feriasReg) || 0;
-  if (abertos <= 0) al.push({ tipo: 'periodo', msg: `Não consta período de ${tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em aberto no seu cadastro.` });
+  const sf = saldoFerias(progTipo, per[0].inicio);
+  if (sf) {
+    const pedido = per.reduce((a, x) => a + x.dias, 0);
+    if (pedido > sf.saldo) al.push({ tipo: 'saldoFerias', msg: `Saldo insuficiente: o pedido tem ${pedido} dias, e o seu saldo de ${tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em ${fmtData(per[0].inicio)} será de ${Math.max(sf.saldo, 0)} dias${sf.proximo && progTipo === 'anual' ? ` (o próximo período se completa em ${fmtData(sf.proximo)})` : ''}.` });
+  } else {
+    const abertos = Number(tipo === 'ferias_premio' ? ps.srv.feriasPrem : ps.srv.feriasReg) || 0;
+    if (abertos <= 0) al.push({ tipo: 'periodo', msg: `Não consta período de ${tipo === 'ferias_premio' ? 'férias-prêmio' : 'férias regulamentares'} em aberto no seu cadastro.` });
+  }
   return al;
 }
 
 function psAvaliarFerias() {
   if (!$('pfe-aviso')) return;
+  const info = $('pfe-saldo');
+  if (info) {
+    const tipo = $('pfe-tipo').value === 'ferias_premio' ? 'premio' : 'anual';
+    const per = periodosFerias();
+    const sf = saldoFerias(tipo, per[0] && per[0].inicio);
+    const pedido = per.reduce((a, x) => a + x.dias, 0);
+    info.hidden = !sf;
+    if (sf) info.innerHTML = `Seu saldo${per[0] ? ' em ' + fmtData(per[0].inicio) : ''}: <b>${Math.max(sf.saldo, 0)} dias</b>` +
+      (pedido ? ` · este pedido: <b>${pedido} dias</b> · ${pedido <= sf.saldo ? '<span class="tag tag-ok">COM SALDO</span>' : '<span class="tag tag-aviso">SEM SALDO SUFICIENTE</span>'}` : '');
+  }
   const al = alertasFerias();
   $('pfe-aviso').hidden = !al.length;
   $('pfe-aviso').innerHTML = al.length ? '<b>⚠️ Atenção</b><ul>' + al.map(a => `<li>${esc(a.msg)}</li>`).join('') + '</ul>' : '';

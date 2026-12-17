@@ -9,9 +9,19 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.10.0';
+var ATLAS_VERSAO = '2.11.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.11.0',
+    data: '17/12/2026',
+    itens: [
+      'Portal do Servidor: cada servidor vê o próprio saldo de férias regulamentares e de férias-prêmio, em dias, e quando completa o próximo período.',
+      'No pedido de férias pelo portal, aparece o saldo na data de início e se o pedido tem saldo ou não.',
+      'Em Solicitações, cada pedido de férias chega marcado "Com saldo" ou com o alerta "Sem saldo de férias".',
+      'Segurança: a planilha de saldo do RH fica visível só para a gestão; o servidor recebe apenas o próprio saldo.'
+    ]
+  },
   {
     versao: '2.10.0',
     data: '17/12/2026',

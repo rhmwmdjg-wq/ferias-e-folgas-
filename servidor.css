@@ -166,3 +166,12 @@ div.card-num { cursor: default; }
 .tags-alerta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .decisao { margin-top: 8px; font-size: .84rem; background: var(--card2); border-radius: 8px; padding: 8px 10px; }
 .negativo-saldo { color: var(--perigo); font-weight: 700; }
+
+/* Saldo de férias */
+.saldo-ferias-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.saldo-ferias { border: 1px solid var(--borda, #e2e8f0); border-radius: 12px; padding: 12px; }
+.saldo-ferias .sf-rot { font-size: .8rem; font-weight: 700; }
+.saldo-ferias .sf-val { font-size: 1.7rem; font-weight: 800; line-height: 1.2; margin-top: 4px; }
+.saldo-ferias .sf-val small { font-size: .8rem; font-weight: 600; }
+.saldo-ferias .sf-mini { font-size: .8rem; opacity: .8; }
+.sf-det { font-size: .76rem; opacity: .75; margin-top: 4px; line-height: 1.4; }
