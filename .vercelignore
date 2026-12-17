@@ -3,3 +3,5 @@ seguranca/
 *.py
 test_all.js
 check_syntax.js
+testes/
+.github/

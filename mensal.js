@@ -77,14 +77,17 @@
     if (_atestados) return _atestados;
     let logs = [];
     try {
-      const { data, error } = await supabaseClient.from('logs').select('id,detalhes,registroId,criadoEm').ilike('detalhes', 'Enviou atestado de %').order('criadoEm', { ascending: false }).limit(2000);
+      // a tabela de logs na nuvem tem as colunas em minúsculas (registroid, criadoem)
+      const { data, error } = await supabaseClient.from('logs').select('*').ilike('detalhes', 'Enviou atestado de %').limit(2000);
       if (!error && Array.isArray(data)) logs = data;
+      try { JSON.parse(localStorage.getItem('srv_logs') || '[]').filter(l => /^Enviou atestado de /.test(String(l.detalhes || ''))).forEach(l => { if (!logs.some(x => x.id === l.id)) logs.push(l); }); } catch (err2) { /* sem locais */ }
     } catch (err) { /* sem conexão */ }
     _atestados = logs.map(l => {
       const m = /^Enviou atestado de (.+?) \((.+?)\) por e-mail ao RH/.exec(String(l.detalhes || ''));
       if (!m) return null;
       const dur = m[2]; const n = parseInt(dur, 10);
-      return { nome: m[1], srvId: l.registroId || '', dias: /^meio/.test(dur) ? 0.5 : (isNaN(n) ? 0 : n), pericia: /perícia/.test(dur), em: String(l.criadoEm || '').slice(0, 10) };
+      const quando = l.criadoEm || l.criadoem || '';
+      return { nome: m[1], srvId: l.registroId || l.registroid || '', dias: /^meio/.test(dur) ? 0.5 : (isNaN(n) ? 0 : n), pericia: /perícia/.test(dur), em: quando ? iso(new Date(quando)) : '' };
     }).filter(Boolean);
     return _atestados;
   }

@@ -1,0 +1,20 @@
+name: Testes do Atlas Saúde
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir a sintaxe dos arquivos JavaScript
+        run: |
+          for f in *.js; do node --check "$f" || exit 1; done
+      - name: Testes dos saldos (férias, fracionamento, cobertura)
+        run: node --test testes/*.test.js
