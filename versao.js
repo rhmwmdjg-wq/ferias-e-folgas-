@@ -9,9 +9,14 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.9.0';
+var ATLAS_VERSAO = '2.9.1';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.9.1',
+    data: '17/12/2026',
+    itens: ['Selo da assinatura: o nome cursivo agora usa os dois primeiros nomes (ex.: "Ruan Pablo") e pode ser trocado em Assinatura Digital; o cargo aparece sem o nível (sem "IV").']
+  },
   {
     versao: '2.9.0',
     data: '17/12/2026',

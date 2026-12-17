@@ -69,17 +69,24 @@
     try {
       const a = typeof getAssinanteAtual === 'function' ? getAssinanteAtual() : null;
       const norm = function (t) { return String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
-      if (a && a.cargo && norm(a.nome).split(' ')[0] === norm(nome).split(' ')[0]) cargo = a.cargo;
+      if (a && a.cargo && norm(a.nome).split(' ')[0] === norm(nome).split(' ')[0]) cargo = cargoSemNivel(a.cargo);
     } catch (e) { /* sem cargo */ }
     return { nome: nome || 'Titular do certificado', docTxt, cargo };
   }
 
-  // Nome "de assinatura": primeiro e último nome, sem preposições
+  // Nome "de assinatura" (rubrica): os dois primeiros nomes, sem preposições — ex.: "Ruan Pablo".
+  // Pode ser trocado na aba Assinatura Digital (fica salvo neste navegador, por certificado).
   function nomeCurto(nome) {
-    const partes = String(nome).split(/\s+/).filter(Boolean);
-    const p = partes.filter(function (x) { return !/^(da|de|do|das|dos|e)$/i.test(x); });
-    if (p.length <= 2) return p.map(cap).join(' ');
-    return cap(p[0]) + ' ' + cap(p[p.length - 1]);
+    try {
+      const salvo = localStorage.getItem('atlas_selo_rubrica:' + String(nome).toUpperCase());
+      if (salvo && salvo.trim()) return salvo.trim();
+    } catch (e) { /* sem armazenamento */ }
+    const p = String(nome).split(/\s+/).filter(Boolean).filter(function (x) { return !/^(da|de|do|das|dos|e)$/i.test(x); });
+    return p.slice(0, 2).map(cap).join(' ');
+  }
+  // Tira o nível do cargo no selo: "Coordenador IV da ..." -> "Coordenador da ..."
+  function cargoSemNivel(c) {
+    return String(c || '').replace(/^(\S+)\s+(?:I{1,3}|IV|V|VI{1,3}|IX|X|\d{1,2})(?=\s|$)/i, '$1').replace(/\s{2,}/g, ' ').trim();
   }
   function cap(t) { t = String(t).toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); }
 
@@ -207,6 +214,8 @@
       box.innerHTML = '<div style="font-size:.76rem;color:var(--muted)">Carregue o certificado para ver o selo com o seu nome.</div>';
       return;
     }
+    const rub = document.getElementById('ds-selo-rubrica');
+    if (rub && document.activeElement !== rub) rub.value = nomeCurto(dadosTitular().nome);
     try {
       const bytes = await window.dsGerarImagemAssinaturaAparencia();
       const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
@@ -222,10 +231,21 @@
     div.innerHTML = '<div class="field" style="max-width:320px;margin-bottom:8px"><label>Aparência do selo da assinatura</label>' +
       '<select id="ds-selo-estilo">' + Object.keys(ESTILOS).map(function (k) { return '<option value="' + k + '">' + ESTILOS[k] + '</option>'; }).join('') + '</select></div>' +
       '<div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">Vale para todos os documentos assinados neste navegador. Se você escolher uma imagem própria em "Imagem da assinatura (PNG)", ela substitui o selo.</div>' +
+      '<div class="field" style="max-width:320px;margin-bottom:8px"><label>Nome na assinatura cursiva</label>' +
+      '<input id="ds-selo-rubrica" type="text" maxlength="40" placeholder="Ex.: Ruan Pablo"></div>' +
       '<div id="ds-selo-previa"></div>';
     card.parentNode.insertBefore(div, card.nextSibling);
     const sel = document.getElementById('ds-selo-estilo');
     sel.value = estiloAtual();
+    const rub = document.getElementById('ds-selo-rubrica');
+    rub.addEventListener('change', function () {
+      const d = dadosTitular();
+      try {
+        const k = 'atlas_selo_rubrica:' + d.nome.toUpperCase();
+        if (rub.value.trim()) localStorage.setItem(k, rub.value.trim()); else localStorage.removeItem(k);
+      } catch (e) { /* sem armazenamento */ }
+      atualizarPrevia();
+    });
     sel.addEventListener('change', function () {
       try { localStorage.setItem(CHAVE_ESTILO, sel.value); } catch (e) { /* sem armazenamento */ }
       atualizarPrevia();
