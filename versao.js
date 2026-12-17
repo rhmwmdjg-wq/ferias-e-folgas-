@@ -9,9 +9,14 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.13.0';
+var ATLAS_VERSAO = '2.13.1';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.13.1',
+    data: '17/12/2026',
+    itens: ['Pendências e Programar Férias: botão 🚫 "Não vai gozar" para férias que não vão acontecer (licença-maternidade, licença de saúde, afastamento...). Dá para remarcar para outra data ou cancelar, com o motivo registrado.']
+  },
   {
     versao: '2.13.0',
     data: '17/12/2026',

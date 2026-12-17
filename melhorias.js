@@ -938,6 +938,7 @@
         if (tabVisivel('emitir-aut')) acoes.push({ label: '📄 Emitir', cls: 'btn-primary', on: "abrirModalAutorizacao('" + jsArg(s.id) + "','" + p.inicio + "','" + p.fim + "','" + jsArg(p.tipo) + "','" + jsArg(p.periodo || '') + "')" });
         acoes.push({ label: '✅ Já emitida', cls: 'btn-success', on: "MX.marcarAutorizada('" + jsArg(p.id) + "')" });
         if (typeof prepararWhatsApp === 'function') acoes.push({ label: '💬 Avisar', cls: 'btn-ghost', on: "prepararWhatsApp('" + jsArg(s.id) + "','" + jsArg(p.id) + "')" });
+        acoes.push({ label: '🚫 Não vai gozar', cls: 'btn-ghost', on: "FNG.abrir('" + jsArg(p.id) + "')" });
         return { sev: d <= 7 ? 'bad' : d <= 15 ? 'warn' : 'info', titulo: s.nome, sub: 'Férias ' + (p.tipo === 'premio' ? 'prêmio' : 'anuais') + ' de ' + fd(p.inicio) + ' a ' + fd(p.fim) + ' · ' + (d === 0 ? 'começa HOJE' : 'começa em ' + d + ' dia(s)') + ' · ' + (s.setor || ''), acoes };
       }) });
       // 2) Férias encerradas aguardando baixa
@@ -945,7 +946,7 @@
       secs.push({ id: 'baixa', titulo: 'Férias encerradas aguardando baixa', ico: '✅', cor: '#4d8bff', itens: baixa.map(p => {
         const s = mapa.get(p.srvId); const d = -diffDays(p.fim);
         return { sev: d > 30 ? 'warn' : 'info', titulo: s.nome, sub: 'Retornou em ' + fd(p.retorno || p.fim) + ' (' + d + ' dia(s) atrás) · ' + (s.setor || ''),
-          acoes: [btnFicha(s.id), { label: '✅ Dar baixa', cls: 'btn-success', on: "MX.darBaixa('" + jsArg(p.id) + "')" }] };
+          acoes: [btnFicha(s.id), { label: '✅ Dar baixa', cls: 'btn-success', on: "MX.darBaixa('" + jsArg(p.id) + "')" }, { label: '🚫 Não gozou', cls: 'btn-ghost', on: "FNG.abrir('" + jsArg(p.id) + "')" }] };
       }) });
     }
 

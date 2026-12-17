@@ -152,6 +152,7 @@ function renderProgramacoes() {
         ' · Retorno: ' + fmtDate(p.retorno || addDays(p.fim || p.inicio, 1)) +
         (p.periodo && periodos.some(function(q) { return q.periodo !== p.periodo; }) ? ' · Ref. ' + esc(p.periodo) : '') +
         tagAut +
+        (typeof FNG !== 'undefined' && (p.fim || p.inicio) >= hojeIso ? ' <button class="btn btn-ghost btn-sm" onclick="FNG.abrir(\'' + p.id + '\')" style="padding:1px 5px;font-size:.6rem;margin-left:6px" title="Não vai gozar: remarcar ou cancelar (licença, afastamento...)">🚫</button>' : '') +
         ' <button class="btn btn-danger btn-sm" onclick="excluirProgRel(\'' + p.id + '\')" style="padding:1px 5px;font-size:.6rem;margin-left:6px" title="Excluir este período">🗑️</button>' +
         '</div>';
     }).join('');
