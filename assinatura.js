@@ -354,6 +354,7 @@ async function dsAbrirCertificado(buffer, senha) {
   if (!cert || !key) throw new Error('Certificado ou chave privada não encontrados no arquivo.');
 
   _dsCert = cert; _dsKey = key; _dsCerts = certArr;
+  window._dsPfxAtual = { buffer: buffer, nome: '' };
   try { dsAplicarCadeiaEmbutida(); } catch (e) { console.warn('Cadeia embutida:', e); }
   try { dsMostrarInfoCert(); } catch (e) { /* aba não montada */ }
   try {

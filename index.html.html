@@ -1874,6 +1874,9 @@ tr:hover td { background:rgba(77,139,255,0.04); color:var(--text); }
         <button type="button" class="ux-menu-item" onclick="UX.fecharMenuUsuario();abrirModalAlterarSenha()">
           <i class="fa-solid fa-key" aria-hidden="true"></i> Trocar senha
         </button>
+        <button type="button" class="ux-menu-item" onclick="UX.fecharMenuUsuario();showTab('assinatura')">
+          <i class="fa-solid fa-file-signature" aria-hidden="true"></i> Meu certificado digital
+        </button>
         <button type="button" class="ux-menu-item" onclick="UX.fecharMenuUsuario();Novidades.mostrarTudo()">
           <i class="fa-solid fa-gift" aria-hidden="true"></i> Novidades
         </button>
@@ -8459,7 +8462,7 @@ function pmImprimir() {
   <div class="card" style="margin-bottom:16px">
     <h3>📜 Meu Certificado</h3>
     <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">
-      Selecione o arquivo <strong>.pfx</strong>/<strong>.p12</strong> e informe a senha. O certificado fica <strong>apenas neste navegador</strong> (nunca é enviado para nenhum servidor).
+      Selecione o arquivo <strong>.pfx</strong>/<strong>.p12</strong> e informe a senha. A senha nunca é guardada. O arquivo só sai deste navegador se você escolher <strong>guardar na nuvem da sua conta</strong>.
     </p>
     <div id="ds-cofre-info" style="display:none;margin-bottom:10px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:10px 12px;font-size:.8rem"></div>
     <div class="form-row cols-2">
@@ -8919,6 +8922,7 @@ async function dsCarregarPfx() {
     _dsCert = cert; _dsKey = key;
     _dsCerts = certArr;
     dsAplicarCadeiaEmbutida();
+    window._dsPfxAtual = { buffer: buffer, nome: nomeArq }; // para "guardar na nuvem"
 
     // A senha nunca fica guardada: some do campo assim que o certificado abre
     document.getElementById('ds-senha').value = '';
@@ -9266,6 +9270,8 @@ async function dsAssinarPades() {
 <script src="ferias-saldo.js"></script>
 <script src="ferias-saldo-rh.js"></script>
 <script src="usabilidade.js"></script>
+<script src="assinatura-selo.js"></script>
+<script src="assinatura-nuvem.js"></script>
 
 </body>
 </html>

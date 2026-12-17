@@ -9,9 +9,18 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.8.2';
+var ATLAS_VERSAO = '2.9.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.9.0',
+    data: '17/12/2026',
+    itens: [
+      'Novo selo da assinatura digital: cartão moderno com o brasão, o nome em letra cursiva, cargo, data e CPF mascarado. Em Assinatura Digital dá para escolher o estilo (Moderno, Minimalista ou o Clássico ICP-Brasil).',
+      'Certificado digital na nuvem, por gestor: carregue o seu .pfx uma vez e clique em "Guardar na nuvem". Ele fica vinculado à sua conta (os outros gestores não veem nem usam) e, em qualquer computador, basta digitar a senha.',
+      'Atalho "Meu certificado digital" no menu do usuário. O sistema avisa quando o certificado guardado estiver perto de vencer.'
+    ]
+  },
   {
     versao: '2.8.2',
     data: '17/12/2026',
