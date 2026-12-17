@@ -4,7 +4,26 @@ O login passa a ser feito pelo **Supabase Auth** e o banco passa a conferir o
 perfil (admin, gestor ou servidor) em cada consulta. Todos continuam entrando
 com o mesmo usuário/matrícula e a mesma senha de hoje.
 
-## Ordem — não pule etapas
+## Situação em 17/12/2026
+
+Conferido direto no banco: as partes **A, B, E e F já estão aplicadas**. Todas as
+tabelas têm proteção ligada; sem login ninguém lê nada; servidores, folgas,
+férias, banco de horas e solicitações já respeitam o **setor** de cada gestor,
+e os demais módulos respeitam os **módulos** liberados para ele.
+
+Falta:
+
+| # | O que fazer | Por quê |
+|---|-------------|---------|
+| 1 | Rodar `C_apagar_senhas_antigas.sql` | 123 servidores e 1 gestor ainda têm a senha antiga **em texto puro** na tabela, visível para qualquer gestor do setor. Todos já têm conta no login novo (conferido: nenhum ficou sem conta). Sem volta. |
+| 2 | Rodar `G_ajustes_finais.sql` | Reabrir ponto fechado passa a ser só do admin, conferido pelo banco (a senha antiga estava escrita no código). Corrige os avisos de "search_path" do verificador do Supabase. |
+| 3 | (Opcional) Supabase > Authentication > Policies: ligar "Leaked password protection" | Impede senhas que já vazaram na internet. Só existe nos planos pagos do Supabase. |
+
+Pontos conhecidos que ficaram como estão: o bucket `FOTOS` é público (logos e
+13 fotos de servidores abrem para quem tiver o link exato do arquivo); a tabela
+`ferias` (antiga) e o `configuracoes` ficam liberados para qualquer gestor logado.
+
+## Ordem original — não pule etapas
 
 | # | O que fazer | Onde | Efeito |
 |---|-------------|------|--------|

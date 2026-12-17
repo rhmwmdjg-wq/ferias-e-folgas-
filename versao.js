@@ -9,9 +9,14 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.8.1';
+var ATLAS_VERSAO = '2.8.2';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.8.2',
+    data: '17/12/2026',
+    itens: ['Reabrir um mês de ponto fechado agora é só para o administrador (a senha fixa que ficava no código foi removida).']
+  },
   {
     versao: '2.8.1',
     data: '17/12/2026',

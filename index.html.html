@@ -7673,7 +7673,7 @@ const badgeObserver = new MutationObserver(syncBnavBadges);
 // Módulo Fechamento de Ponto Mensal (APS).
 // Grade editável, fechamento do mês, histórico e impressão com alterações em vermelho.
 
-const PM_SENHA_REABRIR = 'APS2026';
+// (A antiga senha de reabrir o ponto foi removida: agora só o administrador reabre.)
 
 const PM_CAMPOS = [
   { key: 'item', label: 'Item' },
@@ -8279,9 +8279,11 @@ function pmFechar() {
 function pmReabrir() {
   if (!_pmFolha) return;
   if (!_pmFolha.fechado) return toastMsg('Este mês já está aberto.', 'info');
-  const senha = prompt('Informe a senha administrativa para reabrir:');
-  if (senha === null) return;
-  if (senha !== PM_SENHA_REABRIR) return toastMsg('Senha incorreta.', 'error');
+  // Só o administrador reabre (o banco também confere, pela Parte G da segurança)
+  let papel = '';
+  try { papel = (JSON.parse(sessionStorage.getItem('ferias_sessao') || 'null') || {}).role || ''; } catch (e) { papel = ''; }
+  if (papel !== 'admin') return toastMsg('Somente o administrador pode reabrir um mês de ponto fechado.', 'warning');
+  if (!confirm('Reabrir o ponto de ' + pmPeriodo(_pmFolha.mes) + '? As alterações voltam a ser livres, sem marcação em vermelho.')) return;
   _pmFolha.fechado = false;
   DB.savePontoFolha(_pmFolha);
   pmRenderStatus();
