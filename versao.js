@@ -9,9 +9,19 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.14.0';
+var ATLAS_VERSAO = '2.15.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.15.0',
+    data: '17/12/2026',
+    itens: [
+      'Atlas IA 2.0: a Central de IA agora tem uma conversa ligada aos dados do sistema. Pergunte sobre férias, folgas, horas, cobertura e solicitações, e ela responde com tabelas e gráficos.',
+      'Botão "Atlas IA" em todas as telas, histórico de conversas individual e exportação em PDF ou planilha.',
+      'Simulação de férias pela conversa: saldo na data, colegas fora e cobertura da unidade, sem gravar nada.',
+      'Cada gestor só consulta os setores liberados para ele, e os nomes do cadastro viram códigos antes de ir para a IA.'
+    ]
+  },
   {
     versao: '2.14.0',
     data: '17/12/2026',
