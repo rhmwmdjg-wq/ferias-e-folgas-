@@ -9,9 +9,18 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.9.3';
+var ATLAS_VERSAO = '2.10.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.10.0',
+    data: '17/12/2026',
+    itens: [
+      'Saldo de férias regulamentares cresce sozinho: a cada aniversário de admissão depois da data da planilha do RH, o servidor ganha +30 dias (novo período aquisitivo). O painel mostra quando vem o próximo.',
+      'Na autorização, o saldo é conferido no dia em que as férias começam, contando os períodos que se completam até lá.',
+      'Novos filtros no Painel de Saldos: "Acumulando (2 períodos ou mais)" e "Férias autorizadas sem saldo".'
+    ]
+  },
   {
     versao: '2.9.2',
     data: '17/12/2026',

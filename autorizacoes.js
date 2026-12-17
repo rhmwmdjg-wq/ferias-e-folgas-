@@ -87,7 +87,9 @@ function autAtualizarSaldoBox() {
   const prox = tipo === 'anual' ? FS.proximasPermitidas(sd.diasUsados).filter(n => n <= sd.saldo) : [];
   const comboOk = tipo !== 'anual' || FS.combinacaoOk(sd.diasUsados.concat(novos));
   const cor = restante < 0 ? 'var(--danger)' : 'var(--success)';
-  const tot = FS.saldoTotal ? FS.saldoTotal(srvId, tipo) : null;
+  // Saldo no dia em que as férias começam (conta os períodos que se completam até lá)
+  const iniNova = (document.getElementById('aut-inicio-1') || {}).value || '';
+  const tot = FS.saldoTotal ? FS.saldoTotal(srvId, tipo, null, iniNova) : null;
   let htmlTot = '';
   if (tot) {
     const novosNaBase = autTipoPeriodo
@@ -96,10 +98,11 @@ function autAtualizarSaldoBox() {
     htmlTot = '<div style="font-weight:700;margin-bottom:6px">📄 Saldo acumulado (RH de ' + fmtDate(tot.dataBase) + ')</div>' +
       '<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-bottom:10px">' +
       '<span>RH: <strong>' + tot.meses + (tot.meses === 1 ? ' mês' : ' meses') + ' (' + tot.inicial + ' dias)</strong></span>' +
+      (tot.creditos ? '<span>Novos períodos: <strong>+' + tot.creditos + '</strong> (' + tot.adquiridos.map(fmtDate).join(', ') + ')</span>' : '') +
       '<span>Autorizado desde então: <strong>' + tot.usado + '</strong></span>' +
       '<span>Saldo antes: <strong>' + tot.saldo + '</strong></span>' +
       (novosNaBase ? '<span>Fica restando: <strong style="color:' + (fica < 0 ? 'var(--danger)' : 'var(--success)') + '">' + fica + ' dias (' + FS.fmtMeses(fica) + ')</strong></span>' : '') +
-      '</div>' + (fica < 0 ? '<div style="color:var(--danger);font-size:.78rem;margin:-4px 0 10px">⚠️ Ultrapassa o saldo acumulado da planilha do RH. Só emita se o servidor completou novo período depois de ' + fmtDate(tot.dataBase) + '.</div>' : '');
+      '</div>' + (fica < 0 ? '<div style="color:var(--danger);font-size:.78rem;margin:-4px 0 10px">⚠️ Ultrapassa o saldo, mesmo contando os períodos completados até o início das férias.' + (tot.proximo ? ' O próximo período se completa em ' + fmtDate(tot.proximo) + '.' : '') + '</div>' : '');
   } else if (FS.baseRH && FS.baseRH()) {
     htmlTot = '<div style="color:var(--warning,#d97706);font-size:.78rem;margin-bottom:8px">⚠️ Servidor fora da planilha de saldo do RH: não há saldo acumulado para conferir.</div>';
   }
@@ -270,12 +273,13 @@ async function gerarAutorizacaoFerias() {
     const sd = FS.saldoDoPeriodo(srv.id, tipoSaldo, periodoRef, repetidas);
     const novos = periodos.filter(p => p.inicio).map(p => p.dias);
     const soma = novos.reduce((a, n) => a + n, 0);
-    const tot = FS.saldoTotal ? FS.saldoTotal(srv.id, tipoSaldo) : null;
+    const iniPrimeira = periodos.filter(p => p.inicio).map(p => p.inicio).sort()[0] || '';
+    const tot = FS.saldoTotal ? FS.saldoTotal(srv.id, tipoSaldo, null, iniPrimeira) : null;
     if (tot) {
       const naBase = periodos.filter(p => p.inicio && p.inicio >= tot.dataBase).reduce((a, p) => a + p.dias, 0);
       const jaContadas = DB.programacoes().filter(p => repetidas.includes(p.id) && p.inicio >= tot.dataBase).reduce((a, p) => a + FS.diasEntre(p.inicio, p.fim), 0);
-      if (naBase - jaContadas > tot.saldo && !confirm('Esta autorização tem ' + naBase + ' dia(s), mas o saldo acumulado do servidor pela planilha do RH de ' + fmtDate(tot.dataBase) + ' é de ' + tot.saldo + ' dia(s).\n\n' +
-          'Se ele completou um novo período depois dessa data (ainda não contado pelo RH), pode emitir: o saldo fica negativo até a próxima planilha do RH.\n\nEmitir mesmo assim?')) return;
+      if (naBase - jaContadas > tot.saldo && !confirm('Esta autorização tem ' + naBase + ' dia(s), mas o saldo do servidor no início das férias (' + fmtDate(iniPrimeira) + ') será de ' + tot.saldo + ' dia(s), já contando os períodos completados depois da planilha do RH.' +
+          (tot.proximo ? '\n\nO próximo período aquisitivo se completa em ' + fmtDate(tot.proximo) + '.' : '') + '\n\nEmitir mesmo assim?')) return;
     }
     if (!periodoRef && !tot && !confirm('O período aquisitivo de referência não foi informado. Sem ele o sistema não consegue controlar quantos dias ainda restam.\n\nContinuar mesmo assim?')) return;
     if (periodoRef && soma > sd.saldo) {

@@ -211,8 +211,9 @@
     const totais = FS.saldoTotal ? [['anual', '🌴 Férias regulamentares'], ['premio', '🏆 Férias-prêmio']].map(([t, rot]) => ({ t, rot, v: FS.saldoTotal(srv.id, t) })).filter(x => x.v) : [];
     if (totais.length) {
       html += '<div class="card" style="margin-bottom:12px;padding:14px;border-color:var(--primary)"><strong>📄 Saldo acumulado (planilha do RH de ' + fd(totais[0].v.dataBase) + ')</strong>' +
-        '<div class="table-wrap" style="margin-top:8px"><table style="font-size:.8rem"><thead><tr><th></th><th class="mx-num">RH</th><th class="mx-num">Autorizado desde ' + fd(totais[0].v.dataBase) + '</th><th class="mx-num">Saldo atual</th><th class="mx-num">Só programado</th></tr></thead><tbody>' +
-        totais.map(x => '<tr><td>' + x.rot + '</td><td class="mx-num">' + x.v.meses + (x.v.meses === 1 ? ' mês' : ' meses') + ' (' + x.v.inicial + ' dias)</td><td class="mx-num">' + (x.v.usado ? '−' + x.v.usado + ' dias' : '—') + '</td>' +
+        '<div class="table-wrap" style="margin-top:8px"><table style="font-size:.8rem"><thead><tr><th></th><th class="mx-num">RH</th><th class="mx-num">Novos períodos</th><th class="mx-num">Autorizado desde ' + fd(totais[0].v.dataBase) + '</th><th class="mx-num">Saldo atual</th><th class="mx-num">Só programado</th></tr></thead><tbody>' +
+        totais.map(x => '<tr><td>' + x.rot + '</td><td class="mx-num">' + x.v.meses + (x.v.meses === 1 ? ' mês' : ' meses') + ' (' + x.v.inicial + ' dias)</td>' +
+          '<td class="mx-num">' + (x.v.creditos ? '+' + x.v.creditos + ' dias<div style="font-size:.7rem;color:var(--muted)">' + x.v.adquiridos.map(fd).join(', ') + '</div>' : (x.t === 'anual' ? '—' : 'n/a')) + (x.v.proximo ? '<div style="font-size:.7rem;color:var(--muted)">próximo: ' + fd(x.v.proximo) + '</div>' : '') + '</td><td class="mx-num">' + (x.v.usado ? '−' + x.v.usado + ' dias' : '—') + '</td>' +
           '<td class="mx-num" style="color:' + (x.v.saldo < 0 ? 'var(--danger)' : 'var(--success)') + '"><strong>' + x.v.saldo + ' dias</strong><div style="font-size:.7rem;color:var(--muted)">' + FS.fmtMeses(x.v.saldo) + '</div></td>' +
           '<td class="mx-num">' + (x.v.previsto ? x.v.previsto + ' dias' : '—') + '</td></tr>').join('') +
         '</tbody></table></div>' +
@@ -381,7 +382,7 @@
   FS.estado = { busca: '', setor: '', sit: null, visao: null };
   const SITS = {
     periodo: [['saldo', 'Com dias a gozar ou a autorizar'], ['aberto', 'Com saldo a autorizar'], ['excedido', 'Autorizado acima do direito'], ['fora', 'Divisão fora do padrão'], ['quitado', 'Quitados'], ['', 'Todos os períodos']],
-    total: [['comsaldo', 'Com saldo de férias'], ['reg', 'Com férias regulamentares'], ['prem', 'Com férias-prêmio'], ['neg', 'Saldo negativo'], ['zerado', 'Sem saldo'], ['semrh', 'Sem dados do RH'], ['', 'Todos os efetivos']]
+    total: [['comsaldo', 'Com saldo de férias'], ['acumulado', 'Acumulando (2 períodos ou mais)'], ['falta', 'Férias autorizadas sem saldo'], ['reg', 'Com férias regulamentares'], ['prem', 'Com férias-prêmio'], ['neg', 'Saldo negativo'], ['zerado', 'Sem saldo'], ['semrh', 'Sem dados do RH'], ['', 'Todos os efetivos']]
   };
 
   function linhasPainel() {
@@ -440,7 +441,10 @@
 
   function linhasTotal() {
     const progs = DB.programacoes();
-    return srvsAcessiveis().filter(ehEfetivo).map(s => ({ s: s, reg: FS.saldoTotal ? FS.saldoTotal(s.id, 'anual', progs) : null, prem: FS.saldoTotal ? FS.saldoTotal(s.id, 'premio', progs) : null }));
+    return srvsAcessiveis().filter(ehEfetivo).map(s => ({ s: s,
+      reg: FS.saldoTotal ? FS.saldoTotal(s.id, 'anual', progs) : null,
+      regLinha: FS.saldoNaLinhaDoTempo ? FS.saldoNaLinhaDoTempo(s.id, 'anual', progs) : null,
+      prem: FS.saldoTotal ? FS.saldoTotal(s.id, 'premio', progs) : null }));
   }
   function filtrarTotal(linhas) {
     const q = (FS.estado.busca || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -449,38 +453,49 @@
       if (q && !(String(l.s.nome) + ' ' + (l.s.matricula || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)) return false;
       const r = l.reg ? l.reg.saldo : 0, p = l.prem ? l.prem.saldo : 0, tem = !!(l.reg || l.prem);
       switch (FS.estado.sit) {
+        case 'acumulado': return !!(l.reg && l.reg.acumulado);
+        case 'falta': return !!(l.regLinha && l.regLinha.saldo < 0);
         case 'comsaldo': return r > 0 || p > 0;
         case 'reg': return r > 0;
         case 'prem': return p > 0;
-        case 'neg': return r < 0 || p < 0;
+        case 'neg': return (l.regLinha && l.regLinha.saldo < 0) || p < 0;
         case 'zerado': return tem && r <= 0 && p <= 0;
         case 'semrh': return !tem;
         default: return true;
       }
     });
   }
-  function celSaldo(t) {
+  function celSaldo(t, linha) {
     if (!t) return '<td class="mx-num" style="color:var(--muted)">—</td><td class="mx-num" style="color:var(--muted)">—</td><td class="mx-num" style="color:var(--muted)">—</td>';
-    return '<td class="mx-num">' + t.meses + ' m</td><td class="mx-num">' + (t.usado ? '−' + t.usado : '—') + (t.previsto ? '<div style="font-size:.66rem;color:var(--muted)">+' + t.previsto + ' prog.</div>' : '') + '</td>' +
-      '<td class="mx-num ' + (t.saldo < 0 ? 'mx-neg' : '') + '"><strong>' + t.saldo + '</strong><div style="font-size:.66rem;color:var(--muted)">' + FS.fmtMeses(t.saldo) + '</div></td>';
+    const fd2 = (x) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+    let nota = FS.fmtMeses(t.saldo);
+    if (t.saldo < 0 && linha && linha.saldo >= 0 && t.proximo) nota = '✓ coberto pelo período de ' + fd2(t.proximo);
+    else if (linha && linha.saldo < 0) nota = '⚠️ faltam ' + (-linha.saldo) + ' dias em ' + fd2(linha.data);
+    else if (t.acumulado) nota = FS.fmtMeses(t.saldo) + ' · acumulando';
+    return '<td class="mx-num">' + t.meses + ' m' + (t.creditos ? '<div style="font-size:.66rem;color:var(--success)">+' + t.creditos + ' dias novos</div>' : '') + '</td>' +
+      '<td class="mx-num">' + (t.usado ? '−' + t.usado : '—') + (t.previsto ? '<div style="font-size:.66rem;color:var(--muted)">+' + t.previsto + ' prog.</div>' : '') + '</td>' +
+      '<td class="mx-num ' + (linha && linha.saldo < 0 ? 'mx-neg' : '') + '"><strong>' + t.saldo + '</strong><div style="font-size:.66rem;color:' + (linha && linha.saldo < 0 ? 'var(--danger)' : 'var(--muted)') + '">' + nota + '</div>' +
+      (t.proximo && !(t.saldo < 0) ? '<div style="font-size:.62rem;color:var(--muted)">+30 em ' + fd2(t.proximo) + '</div>' : '') + '</td>';
   }
   function renderTotal() {
     const todas = linhasTotal();
     const linhas = filtrarTotal(todas).sort((a, b) => ((b.reg ? b.reg.saldo : -1e9) + (b.prem ? b.prem.saldo : 0)) - ((a.reg ? a.reg.saldo : -1e9) + (a.prem ? a.prem.saldo : 0)) || a.s.nome.localeCompare(b.s.nome));
     const soma = (k) => todas.reduce((a, l) => a + (l[k] && l[k].saldo > 0 ? l[k].saldo : 0), 0);
     const semRh = todas.filter(l => !l.reg && !l.prem).length;
-    const neg = todas.filter(l => (l.reg && l.reg.saldo < 0) || (l.prem && l.prem.saldo < 0)).length;
+    const neg = todas.filter(l => (l.regLinha && l.regLinha.saldo < 0) || (l.prem && l.prem.saldo < 0)).length;
+    const acum = todas.filter(l => l.reg && l.reg.acumulado).length;
     document.getElementById('fs-kpis').innerHTML =
       '<div class="mx-kpi info"><div class="mx-kpi-val">' + soma('reg') + '</div><div class="mx-kpi-lbl">Dias de férias regulam. em saldo</div></div>' +
       '<div class="mx-kpi info"><div class="mx-kpi-val">' + soma('prem') + '</div><div class="mx-kpi-lbl">Dias de férias-prêmio em saldo</div></div>' +
       '<div class="mx-kpi"><div class="mx-kpi-val">' + todas.filter(l => (l.reg && l.reg.saldo > 0) || (l.prem && l.prem.saldo > 0)).length + '</div><div class="mx-kpi-lbl">Servidores com saldo</div></div>' +
-      '<div class="mx-kpi ' + (neg ? 'bad' : '') + '"><div class="mx-kpi-val">' + neg + '</div><div class="mx-kpi-lbl">Saldo negativo</div></div>' +
+      '<div class="mx-kpi ' + (neg ? 'bad' : '') + '"><div class="mx-kpi-val">' + neg + '</div><div class="mx-kpi-lbl">Férias autorizadas sem saldo</div></div>' +
+      '<div class="mx-kpi ' + (acum ? 'bad' : '') + '"><div class="mx-kpi-val">' + acum + '</div><div class="mx-kpi-lbl">Acumulando 2+ períodos</div></div>' +
       '<div class="mx-kpi ' + (semRh ? 'bad' : '') + '"><div class="mx-kpi-val">' + semRh + '</div><div class="mx-kpi-lbl">Efetivos sem dados do RH</div></div>';
     document.getElementById('fs-head').innerHTML = '<th>Servidor</th><th>Setor</th><th class="mx-num">Regulam. RH</th><th class="mx-num">Autorizado desde</th><th class="mx-num">Saldo regulam. (dias)</th><th class="mx-num">Prêmio RH</th><th class="mx-num">Autorizado desde</th><th class="mx-num">Saldo prêmio (dias)</th><th></th>';
     document.getElementById('fs-body').innerHTML = !linhas.length
       ? '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">Nenhum servidor nesta situação.</td></tr>'
       : linhas.slice(0, 400).map(l => '<tr><td><button class="mx-link" onclick="FS.abrirExtrato(\'' + js(l.s.id) + '\')">' + e(l.s.nome) + '</button><div style="font-size:.7rem;color:var(--muted)">Mat. ' + e(l.s.matricula || '-') + '</div></td>' +
-        '<td>' + e(l.s.setor || '-') + '</td>' + celSaldo(l.reg) + celSaldo(l.prem) +
+        '<td>' + e(l.s.setor || '-') + '</td>' + celSaldo(l.reg, l.regLinha) + celSaldo(l.prem, null) +
         '<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="FS.abrirExtrato(\'' + js(l.s.id) + '\')">📋 Extrato</button></td></tr>').join('');
     FS._filtradasTotal = linhas;
   }
@@ -545,7 +560,7 @@
       const cel = (t, k) => t ? t[k] : '';
       const linhasT = (FS._filtradasTotal || []).map(l => ({
         'Matrícula': l.s.matricula || '', 'Servidor': l.s.nome, 'Setor': l.s.setor || '', 'Cargo': l.s.cargo || '',
-        'Regulam. RH (meses)': cel(l.reg, 'meses'), 'Regulam. autorizado desde a base (dias)': cel(l.reg, 'usado'), 'Saldo regulam. (dias)': cel(l.reg, 'saldo'),
+        'Regulam. RH (meses)': cel(l.reg, 'meses'), 'Novos períodos depois da planilha (dias)': cel(l.reg, 'creditos'), 'Regulam. autorizado desde a base (dias)': cel(l.reg, 'usado'), 'Saldo regulam. (dias)': cel(l.reg, 'saldo'),
         'Prêmio RH (meses)': cel(l.prem, 'meses'), 'Prêmio autorizado desde a base (dias)': cel(l.prem, 'usado'), 'Saldo prêmio (dias)': cel(l.prem, 'saldo'),
         'Data-base RH': b ? fd(b.dataBase) : ''
       }));

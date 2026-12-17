@@ -43,17 +43,70 @@
     return (neg ? '− ' : '') + p.join(' e ');
   };
 
-  /** Saldo total do servidor para o tipo ('anual' | 'premio'), ou null se o RH não informou. */
-  FS.saldoTotal = function (srvId, tipo, programacoes) {
+  // Aniversários de admissão (datas ISO) depois de 'depois' e até 'ate' (inclusive).
+  // Cada aniversário = mais um período aquisitivo completo = +30 dias de férias regulamentares.
+  FS.aniversariosAdmissao = function (admissao, depois, ate) {
+    const a = dataLocal(admissao), d0 = dataLocal(depois), d1 = dataLocal(ate);
+    if (!a || !d0 || !d1) return [];
+    const out = [];
+    for (let ano = d0.getFullYear(); ano <= d1.getFullYear() + 1; ano++) {
+      if (ano <= a.getFullYear()) continue;
+      const dt = new Date(ano, a.getMonth(), a.getDate());
+      if (dt.getMonth() !== a.getMonth()) dt.setDate(0); // 29/02 em ano não bissexto -> 28/02
+      if (dt > d0 && dt <= d1) out.push(dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'));
+    }
+    return out;
+  };
+  FS.proximoAniversario = function (admissao, apos) {
+    const a = dataLocal(admissao), d = dataLocal(apos);
+    if (!a || !d) return '';
+    const l = FS.aniversariosAdmissao(admissao, apos, (d.getFullYear() + 1) + '-12-31');
+    return l[0] || '';
+  };
+
+  /** Saldo total do servidor para o tipo ('anual' | 'premio'), ou null se o RH não informou.
+   *  Férias regulamentares: soma +30 dias a cada aniversário de admissão depois da data-base
+   *  da planilha, até a data 'ate' (padrão: hoje). Na autorização, use 'ate' = início das férias. */
+  FS.saldoTotal = function (srvId, tipo, programacoes, ate) {
     const b = FS.baseRH(); if (!b) return null;
     const it = b.itens[srvId]; if (!it) return null;
     const meses = tipo === 'premio' ? it.prem : it.reg;
     if (meses == null || isNaN(meses)) return null;
     const inicial = Math.round(Number(meses) * 30);
+    const hoje = isoHoje();
+    const limite = ate && ate > hoje ? ate : hoje;
+    let adquiridos = [], proximo = '';
+    if (tipo === 'anual') {
+      const srv = DB.servidores().find(s => s.id === srvId);
+      if (srv && srv.admissao) {
+        adquiridos = FS.aniversariosAdmissao(srv.admissao, b.dataBase, limite);
+        proximo = FS.proximoAniversario(srv.admissao, limite);
+      }
+    }
+    const creditos = adquiridos.length * 30;
     const pars = FS.parcelas(srvId, programacoes).filter(p => p.tipo === tipo && p.inicio >= b.dataBase);
     const usado = pars.filter(p => p.situacao !== 'prevista').reduce((a, p) => a + p.dias, 0);
     const previsto = pars.filter(p => p.situacao === 'prevista').reduce((a, p) => a + p.dias, 0);
-    return { meses: Number(meses), inicial, usado, previsto, saldo: inicial - usado, dataBase: b.dataBase, parcelas: pars };
+    const saldo = inicial + creditos - usado;
+    return { meses: Number(meses), inicial, creditos, adquiridos, proximo, total: inicial + creditos, usado, previsto, saldo,
+      acumulado: tipo === 'anual' && saldo >= 60, dataBase: b.dataBase, parcelas: pars, ate: limite };
+  };
+
+  /** Saldo considerando os períodos que se completam até o início de CADA parcela futura:
+   *  devolve o menor saldo ao longo do tempo (se ficar negativo em algum momento, faltou período). */
+  FS.saldoNaLinhaDoTempo = function (srvId, tipo, programacoes) {
+    const base = FS.saldoTotal(srvId, tipo, programacoes); if (!base) return null;
+    const hoje = isoHoje();
+    const futuras = base.parcelas.filter(p => p.situacao !== 'prevista' && p.inicio > hoje).map(p => p.inicio);
+    let pior = null;
+    [hoje].concat(futuras).forEach(d => {
+      const t = FS.saldoTotal(srvId, tipo, programacoes, d);
+      // no dia d contam só as parcelas que começam até d
+      const usadoAte = t.parcelas.filter(p => p.situacao !== 'prevista' && p.inicio <= d).reduce((a, p) => a + p.dias, 0);
+      const s = t.total - usadoAte;
+      if (pior === null || s < pior.saldo) pior = { data: d, saldo: s };
+    });
+    return pior;
   };
 
   // ---------- importação ----------
