@@ -325,6 +325,8 @@ async function registrarUsufrutoFolga() {
                 conflitos.map(c => `• ${c}`).join('\n') +
                 `\n\nDeseja registrar o usufruto mesmo assim?`;
     if (!confirm(msg)) return;
+  } else if (typeof COB !== 'undefined' && !COB.confirmar(srvId, dataItems.map(di => di.data), 'Folga (este lançamento)')) {
+    return; // cobertura da unidade (categoria sem ninguém ou com metade fora)
   }
   // ===============================================================
 

@@ -33,6 +33,21 @@
     return v && v.itens && v.dataBase ? v : null;
   };
 
+  // Soma automática das férias-prêmio por quinquênio (padrão: ligada; chave "feriasPremioAuto" = false desliga)
+  FS.premioAutomatico = function () {
+    const v = (DB.config() || {}).feriasPremioAuto;
+    return !(v === false || v === 'false');
+  };
+
+  FS.definirPremioAuto = async function (ligado) {
+    const cfg = DB.config();
+    cfg.feriasPremioAuto = !!ligado;
+    await DB.saveConfig(cfg);
+    if (DB.saveLog) DB.saveLog('Férias', (ligado ? 'Ligou' : 'Desligou') + ' a soma automática das férias-prêmio por quinquênio', 'config', 'feriasPremioAuto');
+    toast(ligado ? 'Férias-prêmio: +90 dias a cada 5 anos de admissão, somados automaticamente.' : 'Soma automática das férias-prêmio desligada (vale só a planilha do RH).', 'info', 6000);
+    if (FS.atualizarTelas) FS.atualizarTelas();
+  };
+
   // "1 mês e 15 dias" a partir de dias
   FS.fmtMeses = function (dias) {
     const neg = dias < 0; let d = Math.abs(dias);
@@ -75,20 +90,26 @@
     const inicial = Math.round(Number(meses) * 30);
     const hoje = isoHoje();
     const limite = ate && ate > hoje ? ate : hoje;
-    let adquiridos = [], proximo = '';
-    if (tipo === 'anual') {
-      const srv = DB.servidores().find(s => s.id === srvId);
-      if (srv && srv.admissao) {
+    let adquiridos = [], proximo = '', creditoUnit = 30;
+    const srv = DB.servidores().find(s => s.id === srvId);
+    if (srv && srv.admissao) {
+      if (tipo === 'anual') {
         adquiridos = FS.aniversariosAdmissao(srv.admissao, b.dataBase, limite);
         proximo = FS.proximoAniversario(srv.admissao, limite);
+      } else if (FS.premioAutomatico()) {
+        // Férias-prêmio: a cada 5 anos de efetivo exercício (quinquênio), +90 dias
+        creditoUnit = FS.direito('premio');
+        const quinq = (d) => (Number(d.slice(0, 4)) - Number(String(srv.admissao).slice(0, 4))) % 5 === 0;
+        adquiridos = FS.aniversariosAdmissao(srv.admissao, b.dataBase, limite).filter(quinq);
+        proximo = FS.aniversariosAdmissao(srv.admissao, limite, (Number(limite.slice(0, 4)) + 6) + '-12-31').filter(quinq)[0] || '';
       }
     }
-    const creditos = adquiridos.length * 30;
+    const creditos = adquiridos.length * creditoUnit;
     const pars = FS.parcelas(srvId, programacoes).filter(p => p.tipo === tipo && p.inicio >= b.dataBase);
     const usado = pars.filter(p => p.situacao !== 'prevista').reduce((a, p) => a + p.dias, 0);
     const previsto = pars.filter(p => p.situacao === 'prevista').reduce((a, p) => a + p.dias, 0);
     const saldo = inicial + creditos - usado;
-    return { meses: Number(meses), inicial, creditos, adquiridos, proximo, total: inicial + creditos, usado, previsto, saldo,
+    return { meses: Number(meses), inicial, creditos, adquiridos, proximo, unidade: creditoUnit, total: inicial + creditos, usado, previsto, saldo,
       acumulado: tipo === 'anual' && saldo >= 60, dataBase: b.dataBase, parcelas: pars, ate: limite };
   };
 

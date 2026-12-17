@@ -9,9 +9,18 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.11.0';
+var ATLAS_VERSAO = '2.12.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.12.0',
+    data: '17/12/2026',
+    itens: [
+      'Cobertura das unidades: o Mapa de Ausências mostra, por unidade e categoria (médicos, enfermeiros, técnicos, ACS...), os dias úteis em que ninguém da categoria fica na unidade ou metade ou mais está fora.',
+      'O mesmo alerta aparece antes de autorizar férias, de lançar folga e nas Solicitações ("🏥 Unidade descoberta").',
+      'Férias-prêmio somam sozinhas: +90 dias a cada 5 anos de admissão depois da planilha do RH (dá para desligar no Painel de Saldos). Vale também no Portal do Servidor.'
+    ]
+  },
   {
     versao: '2.11.0',
     data: '17/12/2026',

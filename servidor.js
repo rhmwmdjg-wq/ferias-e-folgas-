@@ -455,13 +455,19 @@ function saldoFerias(tipo, ate) {
   const meses = Number(tipo === 'premio' ? b.item.prem : b.item.reg) || 0;
   const hj = iso(hoje());
   const lim = ate && ate > hj ? ate : hj;
-  const novos = tipo === 'anual' && ps.srv.admissao ? aniversarios(ps.srv.admissao, b.dataBase, lim) : [];
-  const prox = tipo === 'anual' && ps.srv.admissao ? (aniversarios(ps.srv.admissao, lim, (Number(lim.slice(0, 4)) + 2) + '-12-31')[0] || '') : '';
+  // Regulamentares: +30 a cada aniversário de admissão. Férias-prêmio: +90 a cada 5 anos (quinquênio).
+  const adm = ps.srv.admissao;
+  const quinq = (d) => tipo !== 'premio' || (Number(d.slice(0, 4)) - Number(String(adm).slice(0, 4))) % 5 === 0;
+  const unid = tipo === 'premio' ? 90 : 30;
+  const premioAuto = !(ps.saldoRH && ps.saldoRH.premioAuto === false);
+  const conta = adm && (tipo === 'anual' || premioAuto);
+  const novos = conta ? aniversarios(adm, b.dataBase, lim).filter(quinq) : [];
+  const prox = conta ? (aniversarios(adm, lim, (Number(lim.slice(0, 4)) + 6) + '-12-31').filter(quinq)[0] || '') : '';
   const pars = ps.progs.filter(p => (p.tipo === 'premio' ? 'premio' : 'anual') === tipo && p.inicio && p.inicio >= b.dataBase);
   const usado = pars.filter(p => p.autorizado || p.concluido).reduce((a, p) => a + diasParcela(p), 0);
   const previsto = pars.filter(p => !p.autorizado && !p.concluido).reduce((a, p) => a + diasParcela(p), 0);
-  const total = meses * 30 + novos.length * 30;
-  return { meses, inicial: meses * 30, novos, proximo: prox, total, usado, previsto, saldo: total - usado, dataBase: b.dataBase };
+  const total = meses * 30 + novos.length * unid;
+  return { meses, inicial: meses * 30, novos, unid, proximo: prox, total, usado, previsto, saldo: total - usado, dataBase: b.dataBase };
 }
 function fmtMeses(d) { const m = Math.floor(Math.abs(d) / 30), r = Math.abs(d) % 30; const t = [m ? m + (m === 1 ? ' mês' : ' meses') : '', r || !m ? r + (r === 1 ? ' dia' : ' dias') : ''].filter(Boolean).join(' e '); return (d < 0 ? '− ' : '') + t; }
 
@@ -483,8 +489,8 @@ function psRenderFerias() {
         <div class="sf-rot">${rot}</div>
         <div class="sf-val ${t.saldo < 0 ? 'negativo' : ''}">${t.saldo} <small>dias</small></div>
         <div class="sf-mini">${fmtMeses(t.saldo)}${t.saldo < 0 ? (t.cobertoEm ? ` · fica em dia em ${fmtData(t.cobertoEm)}, com o novo período` : ' · autorizado além do saldo') : ''}</div>
-        <div class="sf-det">RH em ${fmtData(t.dataBase)}: ${t.inicial} dias${t.novos.length ? ` · + ${t.novos.length * 30} de novo(s) período(s) (${t.novos.map(fmtData).join(', ')})` : ''}${t.usado ? ` · − ${t.usado} autorizados` : ''}${t.previsto ? ` · ${t.previsto} só programados` : ''}</div>
-        ${t.proximo ? `<div class="sf-det">📅 Próximo período completo em <b>${fmtData(t.proximo)}</b> (+30 dias)</div>` : ''}
+        <div class="sf-det">RH em ${fmtData(t.dataBase)}: ${t.inicial} dias${t.novos.length ? ` · + ${t.novos.length * t.unid} de novo(s) período(s) (${t.novos.map(fmtData).join(', ')})` : ''}${t.usado ? ` · − ${t.usado} autorizados` : ''}${t.previsto ? ` · ${t.previsto} só programados` : ''}</div>
+        ${t.proximo ? `<div class="sf-det">📅 Próximo período completo em <b>${fmtData(t.proximo)}</b> (+${t.unid} dias)</div>` : ''}
       </div>`;
       res.innerHTML = `<div style="margin-bottom:6px">Admissão: <b>${fmtData(s.admissao)}</b></div>
         <div class="saldo-ferias-grade">${bloco('🌴 Férias regulamentares', r)}${bloco('🏆 Férias-prêmio', pm)}</div>

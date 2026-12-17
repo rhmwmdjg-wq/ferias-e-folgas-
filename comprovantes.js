@@ -124,12 +124,25 @@ function solAlertas(sol) {
     }
     if (String(srv.vinculo || 'efetivo').toLowerCase() !== 'efetivo') al.push({ tipo: 'vinculo', msg: 'Servidor contratado: a programação de férias do município é só para efetivos.' });
   }
+  // Cobertura da unidade: o afastamento deixaria a categoria sem ninguém (ou com metade fora)?
+  if (sol.status === 'pendente' && typeof COB !== 'undefined') {
+    try {
+      let dias = [];
+      if (sol.tipo === 'folga') dias = ((sol.dataItems && sol.dataItems.length) ? sol.dataItems.map(d => d.data) : [sol.inicio]).filter(Boolean);
+      else ((sol.periodos && sol.periodos.length) ? sol.periodos : [{ inicio: sol.inicio, fim: sol.fim }]).forEach(x => {
+        if (!x.inicio) return; let d = x.inicio; const f = x.fim || x.inicio; let n = 0;
+        while (d <= f && n++ < 120) { dias.push(d); d = addDays(d, 1); }
+      });
+      const pr = COB.verificarNovoAfastamento(sol.srvId, dias, 'Este pedido');
+      if (pr.length) al.push({ tipo: 'cobertura', msg: COB.resumir(pr).map(g => (g.nivel === 'descoberta' ? 'sem ninguém de ' : 'metade ou mais fora em ') + g.categoria + ' na ' + g.setor + ' (' + g.faixas.join(', ') + ')').join('; ') + '.' });
+    } catch (err) { console.warn('Cobertura:', err); }
+  }
   // Alertas gravados no pedido (ex.: o servidor confirmou ciência) que não foram recalculados aqui
   (Array.isArray(sol.alertas) ? sol.alertas : []).forEach(a => { if (a && a.tipo && !al.some(x => x.tipo === a.tipo)) al.push(a); });
   return al;
 }
 
-const SOL_ALERTA_ROTULO = { prazo: '⏰ Fora do prazo', saldo: '➖ Saldo devedor', saldoFerias: '🌴 Sem saldo de férias', programacao: '📅 Fora da programação', periodo: '📂 Sem período em aberto', vinculo: '👤 Contratado' };
+const SOL_ALERTA_ROTULO = { prazo: '⏰ Fora do prazo', saldo: '➖ Saldo devedor', saldoFerias: '🌴 Sem saldo de férias', cobertura: '🏥 Unidade descoberta', programacao: '📅 Fora da programação', periodo: '📂 Sem período em aberto', vinculo: '👤 Contratado' };
 function solAlertasHtml(sol) {
   const al = solAlertas(sol);
   const sf = sol.status === 'pendente' ? solSaldoFerias(sol) : null;

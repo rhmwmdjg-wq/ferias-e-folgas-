@@ -213,7 +213,7 @@
       html += '<div class="card" style="margin-bottom:12px;padding:14px;border-color:var(--primary)"><strong>📄 Saldo acumulado (planilha do RH de ' + fd(totais[0].v.dataBase) + ')</strong>' +
         '<div class="table-wrap" style="margin-top:8px"><table style="font-size:.8rem"><thead><tr><th></th><th class="mx-num">RH</th><th class="mx-num">Novos períodos</th><th class="mx-num">Autorizado desde ' + fd(totais[0].v.dataBase) + '</th><th class="mx-num">Saldo atual</th><th class="mx-num">Só programado</th></tr></thead><tbody>' +
         totais.map(x => '<tr><td>' + x.rot + '</td><td class="mx-num">' + x.v.meses + (x.v.meses === 1 ? ' mês' : ' meses') + ' (' + x.v.inicial + ' dias)</td>' +
-          '<td class="mx-num">' + (x.v.creditos ? '+' + x.v.creditos + ' dias<div style="font-size:.7rem;color:var(--muted)">' + x.v.adquiridos.map(fd).join(', ') + '</div>' : (x.t === 'anual' ? '—' : 'n/a')) + (x.v.proximo ? '<div style="font-size:.7rem;color:var(--muted)">próximo: ' + fd(x.v.proximo) + '</div>' : '') + '</td><td class="mx-num">' + (x.v.usado ? '−' + x.v.usado + ' dias' : '—') + '</td>' +
+          '<td class="mx-num">' + (x.v.creditos ? '+' + x.v.creditos + ' dias<div style="font-size:.7rem;color:var(--muted)">' + x.v.adquiridos.map(fd).join(', ') + '</div>' : '—') + (x.v.proximo ? '<div style="font-size:.7rem;color:var(--muted)">próximo: ' + fd(x.v.proximo) + '</div>' : '') + '</td><td class="mx-num">' + (x.v.usado ? '−' + x.v.usado + ' dias' : '—') + '</td>' +
           '<td class="mx-num" style="color:' + (x.v.saldo < 0 ? 'var(--danger)' : 'var(--success)') + '"><strong>' + x.v.saldo + ' dias</strong><div style="font-size:.7rem;color:var(--muted)">' + FS.fmtMeses(x.v.saldo) + '</div></td>' +
           '<td class="mx-num">' + (x.v.previsto ? x.v.previsto + ' dias' : '—') + '</td></tr>').join('') +
         '</tbody></table></div>' +
@@ -475,7 +475,7 @@
     return '<td class="mx-num">' + t.meses + ' m' + (t.creditos ? '<div style="font-size:.66rem;color:var(--success)">+' + t.creditos + ' dias novos</div>' : '') + '</td>' +
       '<td class="mx-num">' + (t.usado ? '−' + t.usado : '—') + (t.previsto ? '<div style="font-size:.66rem;color:var(--muted)">+' + t.previsto + ' prog.</div>' : '') + '</td>' +
       '<td class="mx-num ' + (linha && linha.saldo < 0 ? 'mx-neg' : '') + '"><strong>' + t.saldo + '</strong><div style="font-size:.66rem;color:' + (linha && linha.saldo < 0 ? 'var(--danger)' : 'var(--muted)') + '">' + nota + '</div>' +
-      (t.proximo && !(t.saldo < 0) ? '<div style="font-size:.62rem;color:var(--muted)">+30 em ' + fd2(t.proximo) + '</div>' : '') + '</td>';
+      (t.proximo && !(t.saldo < 0) ? '<div style="font-size:.62rem;color:var(--muted)">+' + (t.unidade || 30) + ' em ' + fd2(t.proximo) + '</div>' : '') + '</td>';
   }
   function renderTotal() {
     const todas = linhasTotal();
@@ -510,7 +510,9 @@
     if (selS) selS.innerHTML = SITS[FS.estado.visao].map(o => '<option value="' + o[0] + '"' + (o[0] === FS.estado.sit ? ' selected' : '') + '>' + o[1] + '</option>').join('');
     const info = document.getElementById('fs-base-info');
     if (info) info.innerHTML = base
-      ? '📄 Saldo do RH: planilha de <strong>' + fd(base.dataBase) + '</strong> (' + Object.keys(base.itens).length + ' servidores). Abatem do saldo as parcelas autorizadas com início a partir dessa data.'
+      ? '📄 Saldo do RH: planilha de <strong>' + fd(base.dataBase) + '</strong> (' + Object.keys(base.itens).length + ' servidores). Depois dela, somam-se +30 dias a cada aniversário de admissão' +
+        (FS.premioAutomatico() ? ' e +90 dias de férias-prêmio a cada 5 anos' : '') + ', e abatem as parcelas autorizadas.' +
+        ' <label style="display:inline-flex;gap:5px;align-items:center;margin-left:8px;cursor:pointer"><input type="checkbox" style="width:auto" ' + (FS.premioAutomatico() ? 'checked' : '') + ' onchange="FS.definirPremioAuto(this.checked)"> somar férias-prêmio por quinquênio</label>'
       : '⚠️ Ainda não há planilha do RH importada. Use <strong>📥 Importar saldo do RH</strong> para carregar os meses acumulados de cada servidor.';
     if (FS.estado.visao === 'total') {
       const sel = document.getElementById('fs-setor');
