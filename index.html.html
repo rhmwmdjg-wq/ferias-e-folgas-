@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <link rel="stylesheet" href="melhorias.css">
+<link rel="stylesheet" href="atlas-ia.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/pt.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -3538,7 +3539,15 @@ Coordenação de RH
 #panel-iagestao .ia-aviso{display:none;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;max-width:1100px;margin-bottom:12px;padding:10px 14px;border:1px solid var(--primary);border-radius:12px;font-size:.85rem}
 </style>
 <div class="tab-panel" id="panel-iagestao">
-  <div class="section-title">🤖 Central de IA — Auditoria, Planejamento e Documentos</div>
+  <div class="section-title">Central de IA</div>
+  <div class="aia-abas" role="tablist" aria-label="Central de IA">
+    <button type="button" role="tab" id="aia-bt-conversa" class="ativa" aria-selected="true" onclick="AIA.aba('conversa')">Conversa</button>
+    <button type="button" role="tab" id="aia-bt-ferramentas" aria-selected="false" onclick="AIA.aba('ferramentas')">Ferramentas prontas</button>
+    <button type="button" role="tab" id="aia-bt-config" aria-selected="false" onclick="AIA.aba('config')" hidden>Configurações e consumo</button>
+  </div>
+  <div id="aia-aba-conversa"><div id="aia-raiz" class="aia-raiz"></div></div>
+  <div id="aia-aba-config" hidden></div>
+  <div id="aia-aba-ferramentas" hidden>
   <p style="margin:0 0 12px;font-size:.85rem;opacity:.8;max-width:1100px">Escolha uma ferramenta. A IA recebe só os números do sistema, com códigos no lugar dos nomes; os nomes são colocados de volta aqui na sua tela.</p>
   <div id="ia-aviso-semanal" class="ia-aviso"></div>
   <div id="ia-ferramentas" class="ia-grid"></div>
@@ -3556,6 +3565,7 @@ Coordenação de RH
     <pre id="ia-dados" style="white-space:pre-wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;margin-top:8px;font-size:.75rem"></pre>
   </details>
   <p style="max-width:1100px;font-size:.75rem;opacity:.6;margin-top:10px">As conclusões são sugestões geradas por inteligência artificial a partir dos números lançados no sistema. Confira antes de tomar decisões; lançamentos incompletos geram análise incompleta.</p>
+  </div>
 </div>
 
 <!-- ======================= ABA ENVIAR ATESTADO AO RH ======================= -->
@@ -7680,6 +7690,7 @@ const badgeObserver = new MutationObserver(syncBnavBadges);
 <script src="atestado-rh.js"></script>
 <script src="ouvidoria.js"></script>
 <script src="ia-gestao.js"></script>
+<script src="atlas-ia.js"></script>
 <script src="assinatura.js"></script>
 <script>
 // Módulo Fechamento de Ponto Mensal (APS).
