@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'br.mg.itacarambi.saude.coordenacao'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.mg.itacarambi.saude.coordenacao'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        // Mesma chave do Atlas Atestados: permite atualizar sem desinstalar
+        fixa {
+            storeFile file('../../app-android/assinatura/atlas-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.fixa; minifyEnabled false }
+        debug { signingConfig signingConfigs.fixa }   // só para os testes automáticos
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+dependencies { implementation 'androidx.core:core:1.13.1' }
