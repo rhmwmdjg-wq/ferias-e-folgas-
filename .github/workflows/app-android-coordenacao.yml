@@ -49,12 +49,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: telas, path: app-android-coordenacao/telas }
-      - name: Guardar as telas num ramo temporário
-        if: always() && github.ref != 'refs/heads/main'
-        run: |
-          mkdir /tmp/r && cp AtlasSaudeCoordenacao.apk app-android-coordenacao/telas/*.png /tmp/r/ && cd /tmp/r
-          git init -q -b app-coordenacao-telas && git add . && git -c user.name=teste -c user.email=teste@example.com commit -qm telas
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" app-coordenacao-telas
       - name: Publicar na página de versões
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
