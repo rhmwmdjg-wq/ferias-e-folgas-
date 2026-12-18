@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Atlas Saúde</string>
+    <color name="fundo">#0B1020</color>
+    <style name="Tema" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:statusBarColor">@color/fundo</item>
+        <item name="android:navigationBarColor">@color/fundo</item>
+        <item name="android:colorAccent">#14B8A6</item>
+    </style>
+</resources>

@@ -1,0 +1,63 @@
+# Compila e testa o aplicativo Android da coordenação (Atlas Saúde completo).
+# No ramo main, publica o APK em:
+# https://github.com/rhmwmdjg-wq/ferias-e-folgas-/releases/download/app-coordenacao/AtlasSaudeCoordenacao.apk
+name: App Android (Atlas Saúde – Coordenação)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, app-coordenacao]
+    paths:
+      - 'app-android-coordenacao/**'
+      - '.github/workflows/app-android-coordenacao.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - name: Compilar
+        working-directory: app-android-coordenacao
+        run: |
+          pip install --quiet --break-system-packages pillow websocket-client
+          python3 icones.py
+          gradle --no-daemon assembleRelease assembleDebug
+          cp app/build/outputs/apk/release/app-release.apk ../AtlasSaudeCoordenacao.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: AtlasSaudeCoordenacao, path: AtlasSaudeCoordenacao.apk }
+      - name: Ligar a aceleração do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Testar no Android virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          working-directory: app-android-coordenacao
+          script: adb install -r app/build/outputs/apk/debug/app-debug.apk && python3 testes/emulador.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: telas, path: app-android-coordenacao/telas }
+      - name: Publicar na página de versões
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-coordenacao
+          name: Atlas Saúde – Coordenação (Android)
+          make_latest: false
+          files: AtlasSaudeCoordenacao.apk
+          body: |
+            Atlas Saúde completo para a coordenação e os gestores.
+
+            **Instalar:** abra esta página no celular, baixe **AtlasSaudeCoordenacao.apk** e permita a instalação quando o Android pedir. Entre com o mesmo usuário e senha do Atlas Saúde.
