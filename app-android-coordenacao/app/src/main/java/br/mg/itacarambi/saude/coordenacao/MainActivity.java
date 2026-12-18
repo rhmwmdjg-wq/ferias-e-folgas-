@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (aguardandoArquivo != null) aguardandoArquivo.onReceiveValue(null);
             aguardandoArquivo = cb;
+            Log.i(TAG, "escolherArquivo foto=" + aceitaFoto(p.getAcceptTypes()));
             foto = null;
             // "*/*": o Android não reconhece .pfx e alguns .xlsx pelo tipo
             Intent escolher = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");

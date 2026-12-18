@@ -55,6 +55,16 @@
     return 'sair';
   };
 
+  // Cartão do login legível no tema claro
+  function contraste() {
+    if (document.getElementById('atlas-app-css') || !document.head) return;
+    var s = document.createElement('style'); s.id = 'atlas-app-css';
+    s.textContent = '#login-screen .login-card{background:var(--surface,#fff)!important}';
+    document.head.appendChild(s);
+  }
+  contraste();
+  document.addEventListener('DOMContentLoaded', contraste);
+
   // Este aplicativo é o da coordenação: esconde o convite ao Portal do Servidor no login
   function coordenacao() {
     var l = document.querySelector('#login-screen a[href="servidor.html"]');

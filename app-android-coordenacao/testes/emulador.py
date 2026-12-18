@@ -6,6 +6,7 @@ def foto(n):
     os.makedirs('telas', exist_ok=True)
     open('telas/' + n + '.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
 def log(): return adb('logcat', '-d', '-s', 'AtlasApp:*')
+def resumida(): return ' '.join(l for l in topo().splitlines() if 'ResumedActivity' in l)
 def topo(): return adb('shell', 'dumpsys', 'activity', 'activities')
 falhas = []
 def confere(nome, ok, extra=''):
@@ -38,8 +39,21 @@ confere('download de PDF', 'salvo Teste ofício.pdf 14 application/pdf' in log()
 confere('arquivo em Downloads', 'Teste' in adb('shell', 'ls', '/sdcard/Download/Atlas\\ Saude/'))
 adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
 js("var w=window.open('','_blank');w.document.write('<!DOCTYPE html><html><head><title>Relatório teste</title></head><body><h1>Relatório de teste</h1><script>window.onload=function(){window.print()}<\\/script></body></html>');w.document.close()")
-time.sleep(8); foto('3_impressao')
-confere('relatório abre a impressão', 'imprimir Relatório teste' in log() and 'printspooler' in topo())
+time.sleep(8)
+confere('relatório abre a impressão', 'imprimir Relatório teste' in log() and 'printspooler' in resumida())
+foto('3_impressao')
+def tocar(texto):
+    # toca no primeiro elemento da tela com esse texto
+    import re
+    adb('shell', 'uiautomator', 'dump', '/sdcard/t.xml'); x = adb('shell', 'cat', '/sdcard/t.xml')
+    for no in re.findall(r'<node [^>]*>', x):
+        if re.search(texto, no, re.I):
+            m = [int(v) for v in re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', no).groups()]
+            adb('shell', 'input', 'tap', str((m[0] + m[2]) // 2), str((m[1] + m[3]) // 2)); return True
+    return False
+if tocar('Select a printer'):
+    time.sleep(2); tocar('Save as PDF'); time.sleep(8)
+foto('3b_previa')
 adb('shell', 'input', 'keyevent', '4'); time.sleep(3); foto('4_janela')
 adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 js("var w2=window.open('','_blank');w2.location.href=URL.createObjectURL(new Blob(['%PDF-1.4 abc'],{type:'application/pdf'}))"); time.sleep(5); foto('5_pdf_aberto')
@@ -48,8 +62,12 @@ adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
 js("window.open('https://wa.me/5538999999999?text=oi','_blank','noopener')"); time.sleep(5)
 confere('WhatsApp abre fora do app', 'abrirFora https://wa.me/' in log()); foto('6_whatsapp')
 voltar_app()
-js("var i=document.createElement('input');i.type='file';i.accept='.pfx';document.body.appendChild(i);i.click()"); time.sleep(4); foto('7_anexo')
-confere('escolher arquivo', 'documentsui' in topo().lower() or 'chooser' in topo().lower() or 'resolver' in topo().lower())
+for nome, aceita in (('arquivo .pfx', '.pfx'), ('atestado com câmera', 'image/*,application/pdf')):
+    js("var i=document.createElement('input');i.type='file';i.accept='" + aceita + "';document.body.appendChild(i);i.click()"); time.sleep(6)
+    foto('7_' + aceita[1:4].replace('/', ''))
+    print(resumida())
+    confere('escolher ' + nome, PK + '/' not in resumida() and log().count('escolherArquivo') > 0)
+    voltar_app()
 voltar_app()
 js("document.querySelector('.modal-bg').classList.add('open')"); time.sleep(1)
 adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
