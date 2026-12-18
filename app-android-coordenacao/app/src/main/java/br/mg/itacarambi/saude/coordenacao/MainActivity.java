@@ -182,9 +182,9 @@ public class MainActivity extends Activity {
             Log.i(TAG, "escolherArquivo foto=" + aceitaFoto(p.getAcceptTypes()));
             foto = null;
             // "*/*": o Android não reconhece .pfx e alguns .xlsx pelo tipo
-            Intent escolher = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            Intent escolher = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
             escolher.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-            Intent tela = Intent.createChooser(escolher, "Escolher arquivo");
+            Intent tela = escolher; // direto no seletor de arquivos do Android
             if (aceitaFoto(p.getAcceptTypes())) {
                 Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                 try {
@@ -195,6 +195,7 @@ public class MainActivity extends Activity {
                     cam.putExtra(MediaStore.EXTRA_OUTPUT, foto);
                     cam.setClipData(ClipData.newRawUri("", foto));
                     cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    tela = Intent.createChooser(escolher, "Escolher arquivo ou tirar foto");
                     tela.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
                 } catch (Exception e) { foto = null; }
             }
