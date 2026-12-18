@@ -124,3 +124,16 @@ test('ferramentas do servidor e do navegador são as mesmas', () => {
   const doServidor = Array.from(ts.matchAll(/^ {2}fn\("([a-z_]+)"/gm)).map(m => m[1]).sort();
   assert.deepEqual(doServidor, Object.keys(AIA.ferramentas).concat(['mostrar_tabela', 'mostrar_grafico']).sort());
 });
+test('férias que começam não se misturam com as em andamento', () => {
+  const { AIA } = carregar({ programacoes: [{ id: 'p1', srvId: 'a1', tipo: 'anual', inicio: emDias(-5), fim: emDias(9) }, { id: 'p2', srvId: 'a2', tipo: 'anual', inicio: emDias(5), fim: emDias(19) }] });
+  const p = { inicio: emDias(0), fim: emDias(30) };
+  assert.equal(AIA.executar('consultar_ferias', p, novo()).totais.periodos, 2);
+  const r = AIA.executar('consultar_ferias', { ...p, criterio: 'comecam' }, novo());
+  assert.equal(r.totais.periodos, 1); assert.equal(r.linhas[0].servidor, 'S002');
+});
+test('"últimos N meses" conta N meses com o atual', () => {
+  const d = new Date(), bancoHoras = Array.from({ length: 10 }, (_, i) => { const m = new Date(d.getFullYear(), d.getMonth() - i, 1); return { srvId: 'a1', ano: m.getFullYear(), mes: m.getMonth(), horasGeradas: 1, horasPagas: 0 }; });
+  const { AIA } = carregar({ bancoHoras });
+  [6, 3].forEach(n => assert.equal(AIA.executar('consultar_banco_horas', { ultimos_meses: n, mes_inicio: '2020-01' }, novo()).totais.horas_geradas, n));
+  assert.equal(AIA.executar('consultar_banco_horas', {}, novo()).totais.horas_geradas, 6);
+});

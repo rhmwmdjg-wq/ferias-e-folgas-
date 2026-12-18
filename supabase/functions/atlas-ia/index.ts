@@ -65,13 +65,15 @@ const FERRAMENTAS = [
   fn("consultar_ferias", "Períodos de férias programados e autorizados num intervalo de datas.", {
     servidor: SRV, setor: SETOR, inicio: INI, fim: FIM,
     situacao: txt("Filtro de situação.", { enum: ["todas", "autorizada", "nao_autorizada"] }),
+    criterio: txt("Use comecam quando a pergunta for sobre férias que começam, iniciam ou saem no intervalo; em_qualquer_dia (padrão) inclui as que já estavam em andamento.", { enum: ["comecam", "em_qualquer_dia"] }),
   }),
   fn("consultar_folgas", "Lançamentos de folga (créditos ganhos e dias usados) num intervalo.", {
     servidor: SRV, setor: SETOR, inicio: INI, fim: FIM,
     tipo: txt("Tipo de lançamento.", { enum: ["todos", "credito", "uso"] }),
   }),
   fn("consultar_banco_horas", "Horas geradas e horas pagas ou compensadas, por mês, setor e servidor.", {
-    servidor: SRV, setor: SETOR, mes_inicio: txt("Mês inicial, AAAA-MM."), mes_fim: txt("Mês final, AAAA-MM."),
+    servidor: SRV, setor: SETOR, ultimos_meses: num("Para perguntas como 'últimos 6 meses': informe só este número, sem mes_inicio nem mes_fim. Conta o mês atual."),
+    mes_inicio: txt("Mês inicial, AAAA-MM."), mes_fim: txt("Mês final, AAAA-MM."),
   }),
   fn("consultar_ausencias", "Quem está fora (férias ou folga) num intervalo, por dia, setor e mês. Máximo de 366 dias.", {
     setor: SETOR, inicio: INI, fim: FIM,

@@ -196,6 +196,7 @@
   F.consultar_ferias = function (a) {
     const x = escopo(a), p = periodo(a, hoje(), a.inicio ? somar(a.inicio, 365) : somar(hoje(), 365));
     let l = parcelas(x.ids).filter(r => r.inicio <= p.fim && r.fim >= p.ini);
+    if (a.criterio === 'comecam') { l = l.filter(r => r.inicio >= p.ini); x.filtros.push('só as que começam no período'); }
     if (a.situacao === 'autorizada') l = l.filter(r => r.situacao !== 'prevista'); else if (a.situacao === 'nao_autorizada') l = l.filter(r => r.situacao === 'prevista');
     if (a.situacao && a.situacao !== 'todas') x.filtros.push(a.situacao === 'autorizada' ? 'autorizadas ou já gozadas' : 'sem autorização');
     const mes = {}, set = {}; const visto = new Set();
@@ -206,7 +207,7 @@
     });
     const ps = {}; Object.keys(set).forEach(k => { ps[k] = set[k].size; });
     return { titulo: 'Férias', fonte: 'Programar Férias e Autorizações', periodo: br(p.ini) + ' a ' + br(p.fim), filtros: x.filtros.concat('só efetivos'),
-      totais: { periodos: l.length, servidores: new Set(l.map(r => r.s.id)).size, autorizadas_ou_gozadas: l.filter(r => r.situacao !== 'prevista').length, sem_autorizacao: l.filter(r => r.situacao === 'prevista').length },
+      totais: { periodos: l.length, comecam_no_periodo: l.filter(r => r.inicio >= p.ini).length, ja_em_andamento_no_inicio_do_periodo: l.filter(r => r.inicio < p.ini).length, servidores: new Set(l.map(r => r.s.id)).size, autorizadas_ou_gozadas: l.filter(r => r.situacao !== 'prevista').length, sem_autorizacao: l.filter(r => r.situacao === 'prevista').length },
       grupos: { por_mes: grupoMes(mes, 'Servidores de férias'), por_setor: grupo(ps, 'Servidores de férias') },
       colunas: PES.concat([['tipo', 'Tipo'], ['inicio', 'Início'], ['fim', 'Fim'], ['dias', 'Dias'], ['situacao', 'Situação']]),
       linhas: l.sort((r, q) => r.inicio.localeCompare(q.inicio)).map(r => Object.assign(pes(r.s), { tipo: r.tipo === 'premio' ? 'Prêmio' : 'Regulamentares', inicio: br(r.inicio), fim: br(r.fim), dias: r.dias, situacao: r.situacao === 'prevista' ? 'só programada' : r.situacao })) };
@@ -235,8 +236,8 @@
   };
 
   F.consultar_banco_horas = function (a) {
-    const x = escopo(a), h = hoje().slice(0, 7), d = dataDe(h + '-01'); d.setMonth(d.getMonth() - 5);
-    const ini = a.mes_inicio || isoDe(d).slice(0, 7), fim = a.mes_fim || (a.mes_inicio && a.mes_inicio > h ? a.mes_inicio : h);
+    const x = escopo(a), h = hoje().slice(0, 7), d = dataDe(h + '-01'), ult = Math.floor(Number(a.ultimos_meses)) || 0; d.setMonth(d.getMonth() - ((ult > 0 ? Math.min(ult, 60) : 6) - 1));
+    const ini = (ult > 0 ? '' : a.mes_inicio) || isoDe(d).slice(0, 7), fim = ult > 0 ? h : a.mes_fim || (a.mes_inicio && a.mes_inicio > h ? a.mes_inicio : h);
     [ini, fim].forEach(m => { if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) throw new ErroConsulta('Mês inválido: ' + m + '.'); });
     if (fim < ini) throw new ErroConsulta('O mês final é anterior ao inicial.');
     const por = {}, mes = {}, set = {}; let g = 0, pg = 0, n = 0;
