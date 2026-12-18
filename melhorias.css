@@ -377,3 +377,22 @@ select.doc-ctl option { background: var(--card2, #16203a); color: var(--text); }
 .cad-lista-corpo { padding: 0 10px 10px; }
 .cad-lista-corpo .cad-filtro { width: 100%; margin-bottom: 8px; }
 .cad-lista-itens { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+
+/* ===== Assinatura Digital: tela enxuta ===== */
+.ds-status, .ds-abrir { border: 1px solid var(--border-mid); border-radius: var(--r-sm); background: var(--surface); padding: 12px 14px; margin-bottom: 14px; font-size: .86rem; }
+.ds-status-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ds-abrir-titulo { margin-bottom: 10px; }
+.ds-suave { color: var(--muted); font-weight: 400; }
+.ds-aviso { color: var(--warning); font-weight: 600; margin-top: 8px; font-size: .8rem; }
+.ds-dica { margin-top: 10px; font-size: .8rem; }
+.ds-linha-senha { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.ds-linha-senha .field { flex: 1 1 220px; max-width: 360px; margin-bottom: 0; }
+.ds-campo-pdf { max-width: 560px; }
+.field label.ds-lembrar { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .78rem; font-weight: 400; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.field label.ds-lembrar input { width: auto; }
+.ds-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: .8rem; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.ds-config { margin-top: 16px; }
+.ds-config > summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
+.ds-config-corpo { margin-top: 14px; }
+.ds-avancado { margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 12px; }
+.ds-avancado > summary { cursor: pointer; font-size: .8rem; color: var(--muted); }

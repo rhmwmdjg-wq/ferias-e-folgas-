@@ -8477,59 +8477,60 @@ function pmImprimir() {
 
 <!-- ======================= ABA ASSINATURA DIGITAL ======================= -->
 <div class="tab-panel" id="panel-assinatura">
-  <div class="section-title">🔐 Assinatura Digital (Certificado A1 / PFX)</div>
-
-  <div class="card" style="margin-bottom:16px">
-    <h3>📜 Meu Certificado</h3>
-    <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">
-      Selecione o arquivo <strong>.pfx</strong>/<strong>.p12</strong> e informe a senha. A senha nunca é guardada. O arquivo só sai deste navegador se você escolher <strong>guardar na nuvem da sua conta</strong>.
-    </p>
-    <div id="ds-cofre-info" style="display:none;margin-bottom:10px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:10px 12px;font-size:.8rem"></div>
-    <div class="form-row cols-2">
-      <div class="field"><label>Arquivo do Certificado (.pfx/.p12)</label><input type="file" id="ds-pfx" accept=".pfx,.p12,application/x-pkcs12"></div>
-      <div class="field"><label>Senha do Certificado</label><input type="password" id="ds-senha" placeholder="••••••••" autocomplete="off"></div>
-    </div>
-    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.8rem;cursor:pointer">
-      <input type="checkbox" id="ds-lembrar" style="width:auto">
-      <span>Lembrar o certificado <strong>neste aparelho</strong> (a senha continua sendo pedida a cada uso; não marque em computador compartilhado)</span>
-    </label>
-    <div class="field" style="margin-top:10px">
-      <label>Cadeia de certificados — AC intermediária/raiz (.cer/.crt/.pem/.p7b)</label>
-      <input type="file" id="ds-chain" accept=".cer,.crt,.pem,.p7b,.p7c" multiple onchange="dsAdicionarCadeia(this)">
-      <div style="font-size:.72rem;color:var(--muted);margin-top:4px">Serve para o Adobe validar a <strong>identidade do assinante</strong>. Adicione os certificados da Autoridade Certificadora do seu certificado.</div>
-    </div>
-    <div class="field" style="margin-top:10px">
-      <label>Ou cole a cadeia aqui (formato PEM)</label>
-      <textarea id="ds-chain-pem" rows="3" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
-      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="dsAdicionarCadeiaPem()">➕ Adicionar cadeia colada</button>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-      <button class="btn btn-primary" onclick="dsCarregarPfx()">🔓 Carregar Certificado</button>
-      <button class="btn btn-ghost" onclick="dsLimparCert()">🗑️ Remover</button>
-    </div>
-    <div id="ds-cert-info" style="display:none;margin-top:12px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:12px;font-size:.82rem"></div>
-  </div>
+  <div class="section-title">🔐 Assinatura Digital</div>
 
   <div class="card">
-    <h3>✍️ Assinar Documento (arraste onde assinar)</h3>
-    <p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">
-      Selecione o PDF (gerado em <strong>Imprimir → Salvar como PDF</strong>). Clique na página para posicionar a assinatura e arraste para ajustar o tamanho. O PDF sai com a assinatura visível e com o arquivo <strong>.p7s</strong>.
-    </p>
-    <div class="form-row cols-2">
-      <div class="field"><label>Arquivo PDF</label><input type="file" id="ds-pdf" accept="application/pdf" onchange="dsCarregarPdfAssinar(this)"></div>
-      <div class="field"><label>Imagem da assinatura (PNG, opcional)</label><input type="file" id="ds-img" accept="image/png" onchange="dsCarregarImagemAssinatura(this)"></div>
-    </div>
-    <div id="ds-preview-wrap" style="display:none;margin-top:14px">
-      <div style="font-size:.78rem;color:var(--muted);margin-bottom:8px">💡 Clique na página onde a assinatura deve ficar · arraste a caixa para mover · use o canto inferior direito para redimensionar.</div>
-      <div id="ds-preview" style="max-height:62vh;overflow:auto;background:#3a4450;padding:12px;border-radius:var(--r-sm)"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="dsAssinarPades()">🖋️ Assinar PAdES (Adobe)</button>
-        <button class="btn btn-ghost" onclick="dsAssinarComPosicao()">📎 Assinar + arquivo .p7s</button>
-        <button class="btn btn-ghost" onclick="dsLimparPosicao()">🧹 Limpar posição</button>
+    <!-- Situação do certificado (preenchida por assinatura-tela.js) -->
+    <div id="ds-status" class="ds-status" style="display:none"></div>
+
+    <!-- Abrir o certificado: só a senha, quando ele já está guardado -->
+    <div id="ds-abrir" class="ds-abrir">
+      <div id="ds-abrir-titulo" class="ds-abrir-titulo">Abra o seu certificado para assinar</div>
+      <div id="ds-campo-pfx" class="field" style="display:none;margin-bottom:10px">
+        <label>Arquivo do certificado (.pfx/.p12)</label>
+        <input type="file" id="ds-pfx" accept=".pfx,.p12,application/x-pkcs12">
+        <label class="ds-lembrar"><input type="checkbox" id="ds-lembrar"> <span>Lembrar neste aparelho (não marque em computador compartilhado)</span></label>
       </div>
+      <div class="ds-linha-senha">
+        <div class="field"><label>Senha do certificado</label><input type="password" id="ds-senha" placeholder="••••••••" autocomplete="off"></div>
+        <button type="button" class="btn btn-primary" onclick="dsCarregarPfx()">🔓 Carregar Certificado</button>
+      </div>
+      <button type="button" id="ds-outro-cert" class="ds-link" style="display:none" onclick="dsAlternarOutroCert()">Usar outro certificado</button>
+    </div>
+
+    <div class="field ds-campo-pdf"><label>PDF para assinar</label><input type="file" id="ds-pdf" accept="application/pdf" onchange="dsCarregarPdfAssinar(this)"></div>
+    <div id="ds-preview-wrap" style="display:none;margin-top:14px">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Clique na página onde a assinatura deve ficar. Depois, se quiser, arraste a caixa ou puxe o canto para mudar o tamanho.</div>
+      <div id="ds-preview" style="max-height:62vh;overflow:auto;background:#3a4450;padding:12px;border-radius:var(--r-sm)"></div>
+      <button type="button" class="btn btn-primary" style="margin-top:12px" onclick="dsAssinarPades()">🖋️ Assinar PDF</button>
     </div>
     <div id="ds-result" style="display:none;margin-top:12px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:12px;font-size:.8rem"></div>
   </div>
+
+  <!-- Tudo o que é de uso raro fica recolhido aqui -->
+  <details class="card ds-config" id="ds-config">
+    <summary>⚙️ Configurações do certificado e do selo</summary>
+    <div class="ds-config-corpo">
+      <div id="ds-cofre-info" style="display:none;margin-bottom:10px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:10px 12px;font-size:.8rem"></div>
+      <div id="ds-cert-info" style="display:none;margin-top:12px;background:var(--surface);border:1px solid var(--border-mid);border-radius:var(--r-sm);padding:12px;font-size:.82rem"></div>
+      <div class="field" style="margin-top:10px;max-width:420px"><label>Imagem da assinatura (PNG, opcional)</label><input type="file" id="ds-img" accept="image/png" onchange="dsCarregarImagemAssinatura(this)"></div>
+
+      <details class="ds-avancado" id="ds-avancado">
+        <summary>Opções técnicas (cadeia de certificados e arquivo .p7s)</summary>
+        <p style="font-size:.76rem;color:var(--muted);margin:8px 0">O sistema já completa a cadeia sozinho. Só use estes campos se aparecer o aviso de cadeia incompleta.</p>
+        <div class="field">
+          <label>Arquivos da cadeia (.cer/.crt/.pem/.p7b)</label>
+          <input type="file" id="ds-chain" accept=".cer,.crt,.pem,.p7b,.p7c" multiple onchange="dsAdicionarCadeia(this)">
+        </div>
+        <div class="field" style="margin-top:10px">
+          <label>Ou cole a cadeia (formato PEM)</label>
+          <textarea id="ds-chain-pem" rows="3" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+          <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="dsAdicionarCadeiaPem()">➕ Adicionar cadeia colada</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="dsAssinarComPosicao()">📎 Assinar o PDF aberto gerando também o arquivo .p7s</button>
+      </details>
+    </div>
+  </details>
 </div>
 
 <script>
@@ -8751,10 +8752,10 @@ function dsMostrarInfoCert() {
     '<div><strong>Válido de:</strong> ' + _dsCert.validity.notBefore.toLocaleDateString('pt-BR') + ' <strong>até:</strong> ' + _dsCert.validity.notAfter.toLocaleDateString('pt-BR') + '</div>' +
     '<div style="margin-top:6px"><strong>Cadeia (' + qtd + '):</strong> ' +
     (completa ? '<span style="color:var(--success);font-weight:700">✅ Completa (termina na raiz)</span>' : '<span style="color:var(--warning);font-weight:700">⚠️ Incompleta</span>') +
-    ' <button type="button" class="btn btn-ghost btn-sm" onclick="dsCompletarCadeia()">🔎 Buscar automaticamente</button></div>' +
+    (completa ? '' : ' <button type="button" class="btn btn-ghost btn-sm" onclick="dsCompletarCadeia()">🔎 Buscar automaticamente</button>') + '</div>' +
     '<div style="max-height:120px;overflow:auto;font-size:.75rem">' + dsCadeiaHtml() + '</div>' +
     dsAvisoValidade() +
-    (!completa ? '<div style="color:var(--warning);margin-top:6px">⚠️ Falta a AC do emissor. Adicione o arquivo ou cole o PEM acima, ou clique em "Buscar automaticamente".</div>' : '');
+    (!completa ? '<div style="color:var(--warning);margin-top:6px">⚠️ Falta a AC do emissor. Adicione o arquivo ou cole o PEM nas opções técnicas abaixo, ou clique em "Buscar automaticamente".</div>' : '');
 }
 
 // Adiciona certificados colados em formato PEM
@@ -9160,7 +9161,7 @@ async function dsAssinarComPosicao() {
   if (!_dsCert || !_dsKey) return toastMsg('Carregue o certificado primeiro.', 'warning');
   if (!_dsPdfBytes) return toastMsg('Selecione o PDF.', 'warning');
   if (!_dsPlace) return toastMsg('Clique na página para posicionar a assinatura.', 'warning');
-  if (dsPdfJaAssinado(_dsPdfBytes)) return toastMsg('Este PDF já possui assinatura digital. Use o botão "Assinar PAdES (Adobe)" para acrescentar outra sem invalidar a anterior.', 'warning');
+  if (dsPdfJaAssinado(_dsPdfBytes)) return toastMsg('Este PDF já possui assinatura digital. Use o botão "Assinar PDF" para acrescentar outra sem invalidar a anterior.', 'warning');
 
   try {
     const buf = _dsPdfBytes.buffer.slice(_dsPdfBytes.byteOffset, _dsPdfBytes.byteOffset + _dsPdfBytes.length);
@@ -9213,7 +9214,7 @@ async function dsAssinarPades() {
 
   const res = document.getElementById('ds-result');
   res.style.display = 'block';
-  res.innerHTML = '⏳ Gerando assinatura PAdES... aguarde.';
+  res.innerHTML = '⏳ Assinando... aguarde.';
 
   try {
     // Bibliotecas PAdES empacotadas no próprio sistema (sem depender de CDN externo)
@@ -9262,16 +9263,16 @@ async function dsAssinarPades() {
     const baseName = (document.getElementById('ds-pdf').files[0].name || 'documento.pdf').replace(/\.pdf$/i, '');
     dsBaixar(new Blob([out], { type: 'application/pdf' }), baseName + '_assinado.pdf');
 
-    res.innerHTML = '<div style="color:var(--success);font-weight:700;margin-bottom:6px">✅ PDF assinado em PAdES!</div>' +
+    res.innerHTML = '<div style="color:var(--success);font-weight:700;margin-bottom:6px">✅ PDF assinado!</div>' +
       '<div><strong>Arquivo:</strong> ' + esc(baseName) + '_assinado.pdf</div>' +
       '<div><strong>Assinado por:</strong> ' + esc(cn) + '</div>' +
       '<div><strong>Data:</strong> ' + new Date().toLocaleString('pt-BR') + '</div>' +
       '<div style="margin-top:6px">Abra no Adobe Reader para ver o painel de assinatura.</div>';
-    toastMsg('PDF assinado em PAdES!', 'success');
+    toastMsg('PDF assinado!', 'success');
   } catch (err) {
     console.error(err);
     res.innerHTML = '<div style="color:var(--danger);font-weight:700">❌ Erro: ' + esc(err.message || String(err)) + '</div>';
-    toastMsg('Erro no PAdES: ' + (err.message || err), 'error');
+    toastMsg('Erro ao assinar: ' + (err.message || err), 'error');
   }
 }
 </script>
@@ -9296,6 +9297,7 @@ async function dsAssinarPades() {
 <script src="usabilidade.js"></script>
 <script src="assinatura-selo.js"></script>
 <script src="assinatura-nuvem.js"></script>
+<script src="assinatura-tela.js"></script>
 
 </body>
 </html>

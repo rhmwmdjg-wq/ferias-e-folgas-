@@ -184,11 +184,12 @@
     } else {
       box.innerHTML = '<div style="font-weight:700;margin-bottom:4px">☁️ Guardar meu certificado na nuvem</div>' +
         '<div style="color:var(--muted)">Assim você assina de qualquer computador digitando só a senha. Fica vinculado à <strong>sua</strong> conta: os outros gestores não veem nem usam. A senha nunca é guardada.</div>' +
-        '<div style="margin-top:6px;color:var(--muted)">Como fazer: escolha o arquivo .pfx abaixo, digite a senha, clique em <strong>Carregar Certificado</strong> e depois em <strong>Guardar na nuvem</strong>.</div>' +
+        '<div style="margin-top:6px;color:var(--muted)">Como fazer: escolha o arquivo .pfx no início da tela, digite a senha, clique em <strong>Carregar Certificado</strong> e depois em <strong>Guardar na nuvem</strong>.</div>' +
         '<button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" onclick="dsNuvemGuardar()">☁️ Guardar na nuvem</button>';
     }
   }
   window.dsNuvemRender = renderBox;
+  window.dsNuvemDisponivel = async function () { return !!(await contaAtual()); };
 
   // Quando o certificado é carregado, atualiza o quadro (o botão passa a funcionar)
   const origMostrar = window.dsMostrarInfoCert;
