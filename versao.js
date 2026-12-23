@@ -9,9 +9,14 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.16.0';
+var ATLAS_VERSAO = '2.17.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.17.0',
+    data: '22/12/2026',
+    itens: ['Ponto Eletrônico (só para o administrador): tela preparada para consultar as batidas do Secullum, só leitura. Nasce desligada e só funciona depois de registrada a autorização.']
+  },
   {
     versao: '2.16.0',
     data: '17/12/2026',
