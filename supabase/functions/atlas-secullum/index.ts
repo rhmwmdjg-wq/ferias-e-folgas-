@@ -1,33 +1,23 @@
 // Atlas Saúde — integração com o ponto eletrônico Secullum RH. SÓ LEITURA.
 //
-// • Só o administrador logado aciona.
+// • Quem aciona: o administrador logado; ou um sistema com a chave API_KEY (x-api-key),
+//   caso do assistente Duet; ou o próprio banco, com o token interno (x-secullum-token).
+//   Por chave só dá para buscar as batidas do dia e ler o relatório.
 // • Não fala com o Secullum enquanto a autorização não estiver registrada e ligada.
 // • Usuário e senha ficam nos segredos SECULLUM_USUARIO e SECULLUM_SENHA do Supabase.
 // • No Secullum só existem consultas (GET); não há código que inclua, altere ou exclua.
 // • Só é guardado quem está no cadastro do Atlas. O motivo do afastamento não é copiado.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { afastamentos, batidas, campo, digitos, indice, periodoOk, vinculos } from "./regras.mjs";
+import { afastamentos, batidas, campo, digitos, hojeBrasilia, horarios, indice, periodoOk, vinculos } from "./regras.mjs";
+import { entrar, Falha } from "./entrar.ts";
 
 const AUTENTICADOR = "https://autenticador.secullum.com.br";
 const API = "https://pontowebintegracaoexterna.secullum.com.br/IntegracaoExterna/";
 const ORIGEM = "https://ferias-e-folgas.vercel.app";
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
-class Falha extends Error {}
 
-async function entrar(): Promise<string> {
-  const r = await fetch(AUTENTICADOR + "/Token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "password", username: Deno.env.get("SECULLUM_USUARIO")!, password: Deno.env.get("SECULLUM_SENHA")!, client_id: "3" }),
-    signal: AbortSignal.timeout(30000),
-  });
-  const j = await r.json().catch(() => null);
-  const token = campo(j, "access_token");
-  if (!r.ok || !token) throw new Falha("O Secullum recusou o usuário ou a senha da integração (código " + r.status + ").");
-  return String(token);
-}
 async function consultar(token: string, banco: string, rota: string, filtros: Record<string, string> = {}) {
   const u = new URL(API + rota);
   Object.entries(filtros).forEach(([k, v]) => u.searchParams.set(k, v));
@@ -60,6 +50,14 @@ async function abrirBanco(token: string) {
   throw new Falha("O usuário entrou, mas a integração não liberou o banco (código " + ultimo + "). Confira se ele está marcado em Manutenções > Integração com Sistemas.");
 }
 
+async function iguais(a: string, b: string) {
+  if (!a || !b) return false;
+  const h = async (t: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
+  return d === 0;
+}
+
 Deno.serve(async (req) => {
   const cab = {
     "Access-Control-Allow-Origin": ORIGEM, "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info",
@@ -70,16 +68,28 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { erro: "Use POST." });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  const { data: quem } = jwt ? await db.auth.getUser(jwt) : { data: null };
-  const meta = quem?.user?.app_metadata || {};
-  if (!quem?.user) return json(401, { erro: "Sua sessão expirou. Entre de novo no Atlas." });
-  if (meta.atlas_role !== "admin") return json(403, { erro: "Só o administrador usa a integração com o ponto." });
+  let quem = "", maquina = false;
+  if (await iguais(req.headers.get("x-api-key") || "", Deno.env.get("API_KEY") || "")) { quem = "chave de API"; maquina = true; }
+  else if (req.headers.get("x-secullum-token")) {
+    const { data } = await db.from("secullum_chave").select("token").eq("id", 1).maybeSingle();
+    if (await iguais(req.headers.get("x-secullum-token")!, String(data?.token || ""))) { quem = "banco"; maquina = true; }
+  } else {
+    const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data } = jwt ? await db.auth.getUser(jwt) : { data: null };
+    if (data?.user) {
+      if (data.user.app_metadata?.atlas_role !== "admin") return json(403, { erro: "Só o administrador usa a integração com o ponto." });
+      quem = String(data.user.app_metadata?.atlas_id || data.user.id);
+    }
+  }
+  if (!quem) return json(401, { erro: "Acesso não autorizado. Entre de novo no Atlas ou confira a chave." });
 
   const p: Obj = await req.json().catch(() => ({}));
   const temAcesso = !!(Deno.env.get("SECULLUM_USUARIO") && Deno.env.get("SECULLUM_SENHA"));
   if (p.acao === "status") return json(200, { acesso: temAcesso });
-  if (p.acao !== "testar" && p.acao !== "sincronizar") return json(400, { erro: "Pedido inválido." });
+  if (!["testar", "sincronizar", "relatorio"].includes(p.acao)) return json(400, { erro: "Pedido inválido. Use acao: relatorio ou sincronizar." });
+  const querRelatorio = p.acao === "relatorio";
+  if (querRelatorio) p.acao = "sincronizar";                       // busca antes e devolve o relatório
+  if (maquina || querRelatorio) { p.fim = hojeBrasilia(); p.inicio = hojeBrasilia(new Date(Date.now() - 3 * 86400000)); }  // 3 dias antes: pega correções
 
   const { data: cfg } = await db.from("secullum_config").select("*").eq("id", 1).maybeSingle();
   if (!cfg?.ativo) return json(409, { erro: "A integração está desligada. Registre a autorização e ligue primeiro." });
@@ -89,11 +99,18 @@ Deno.serve(async (req) => {
   if (sinc && teste && !cfg.servidoresTeste.length) return json(400, { erro: "Escolha de 1 a 3 servidores para o teste." });
 
   const registrar = (ok: boolean, resumo: Obj, erro: string | null) => db.from("secullum_sync").insert({
-    acao: p.acao, modo: cfg.modo, inicio: sinc ? p.inicio : null, fim: sinc ? p.fim : null, ok, resumo, erro, por: String(meta.atlas_id || quem.user!.id),
+    acao: p.acao, modo: cfg.modo, inicio: sinc ? p.inicio : null, fim: sinc ? p.fim : null, ok, resumo, erro, por: quem,
   });
   const conferir = (r: { error: { message: string } | null }) => { if (r.error) { console.error(r.error.message); throw new Falha("Não foi possível gravar no banco do Atlas."); } };
 
+  const relatorio = async () => { const { data, error } = await db.rpc("secullum_relatorio"); if (error) { console.error(error.message); throw new Falha("Não foi possível montar o relatório."); } return data; };
+
   try {
+    if (maquina && !teste) {                                       // pedido repetido em menos de 2 minutos usa a busca recente
+      const { data: rec } = await db.from("secullum_sync").select("resumo").eq("acao", "sincronizar").eq("modo", "completo").eq("ok", true)
+        .lte("inicio", p.inicio).gte("fim", p.fim).gte("criadoEm", new Date(Date.now() - 120000).toISOString()).limit(1);
+      if (rec?.length) return json(200, { ok: true, resumo: rec[0].resumo, ...(querRelatorio ? { relatorio: await relatorio() } : {}) });
+    }
     const token = await entrar();
     const banco = await abrirBanco(token);
     if (!sinc) { await registrar(true, {}, null); return json(200, { ok: true }); }
@@ -119,7 +136,8 @@ Deno.serve(async (req) => {
       fonte = await lista(token, banco, "FonteDados", datas);
       afast = await lista(token, banco, "FuncionariosAfastamentos", datas);
     }
-    const v = vinculos(funcs, achar), b = batidas(fonte, achar), a = afastamentos(afast, achar);
+    const hor = horarios(await lista(token, banco, "Horarios"));
+    const v = vinculos(funcs, achar, hor), b = batidas(fonte, achar), a = afastamentos(afast, achar);
     const agora = new Date().toISOString();
     // deno-lint-ignore no-explicit-any
     const gravar = async (tabela: string, linhas: any[], conflito: string) => {
@@ -127,6 +145,7 @@ Deno.serve(async (req) => {
         conferir(await db.from(tabela).upsert(linhas.slice(i, i + 500).map((l) => ({ ...l, sincronizadoEm: agora })), { onConflict: conflito }));
       }
     };
+    await gravar("secullum_horarios", hor.map(({ id: _id, ...h }: Obj) => h), "numero");
     await gravar("secullum_vinculos", v, "srvId");
     await gravar("secullum_batidas", b.linhas, "id");
     await gravar("secullum_afastamentos", a, "srvId,inicio,fim,justificativa");
@@ -137,9 +156,9 @@ Deno.serve(async (req) => {
       if (b.linhas.length) conferir(await db.from("secullum_batidas").delete().in("srvId", lote).gte("data", p.inicio).lte("data", p.fim).lt("sincronizadoEm", comeco));
       if (a.length) conferir(await db.from("secullum_afastamentos").delete().in("srvId", lote).gte("inicio", p.inicio).lte("fim", p.fim).lt("sincronizadoEm", comeco));
     }
-    const resumo = { servidoresAtlas: srvs.length, encontrados: v.length, batidas: b.linhas.length, afastamentos: a.length, ignoradas: b.ignoradas, foraDoAtlas: b.semServidor };
+    const resumo = { servidoresAtlas: srvs.length, encontrados: v.length, batidas: b.linhas.length, afastamentos: a.length, ignoradas: b.ignoradas, foraDoAtlas: b.semServidor, comHorario: v.filter((x) => x.horario !== null).length };
     await registrar(true, resumo, null);
-    return json(200, { ok: true, resumo });
+    return json(200, { ok: true, resumo, ...(querRelatorio ? { relatorio: await relatorio() } : {}) });
   } catch (err) {
     const msg = err instanceof Falha ? err.message : (err as Error)?.name === "TimeoutError" ? "O Secullum demorou demais para responder." : "Falha inesperada na integração.";
     if (!(err instanceof Falha)) console.error((err as Error)?.name);

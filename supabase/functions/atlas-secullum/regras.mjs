@@ -34,12 +34,36 @@ export function indice(servidores) {
   servidores.forEach((s) => { por(cpf, doc(s.cpf), String(s.id)); por(pis, doc(s.pis), String(s.id)); });
   return (c, p) => { const k = doc(c); if (k && cpf.has(k)) return cpf.get(k); return pis.get(doc(p)) || null; };
 }
-export function vinculos(funcionarios, achar) {
+/** Data de hoje em Brasília (AAAA-MM-DD). */
+export const hojeBrasilia = (d = new Date()) => new Date(d.getTime() - 3 * 3600000).toISOString().slice(0, 10);
+const minutos = (v) => { const h = horaMin(v); return h ? +h.slice(0, 2) * 60 + +h.slice(3) : null; };
+/** Horários do Secullum. Escalas, plantões e noturnos ficam marcados e não são avaliados. */
+export function horarios(lista) {
+  return lista.map((h) => {
+    const numero = Number(campo(h, "Numero")), descricao = String(campo(h, "Descricao") ?? "").slice(0, 80), dias = {};
+    let estranho = false;
+    (campo(h, "Dias") || []).forEach((d) => {
+      const n = Number(campo(d, "DiaSemana"));
+      if (!Number.isInteger(n) || n < 0 || n > 6 || dias[n]) { estranho = true; return; }
+      const e1 = minutos(campo(d, "Entrada1")), s1 = minutos(campo(d, "Saida1")), e2 = minutos(campo(d, "Entrada2")), s2 = minutos(campo(d, "Saida2"));
+      const folga = Number(campo(d, "TipoDia") ?? 0) !== 0 || campo(d, "Neutro") === true;
+      dias[n] = folga || e1 === null ? { e1: null } : { e1, s1, e2, s2, livre: campo(d, "AlmocoLivre") === true };
+      const seq = [e1, s1, e2, s2].filter((x) => x !== null);
+      if (!folga && seq.some((x, i) => i && x <= seq[i - 1])) estranho = true;   // vira a noite
+    });
+    const escala = estranho || Object.keys(dias).length !== 7 || /\d+\s*X\s*\d+|ESCALA|PLANTON|SOBREAVISO|NOTURN|VIGIA|MENSAL/i.test(descricao);
+    return { id: Number(campo(h, "Id")) || null, numero, descricao, escala, dias };
+  }).filter((h) => Number.isInteger(h.numero));
+}
+export function vinculos(funcionarios, achar, hor = []) {
   const r = new Map();
   funcionarios.forEach((f) => {
     const id = achar(campo(f, "Cpf"), campo(f, "NumeroPis")); if (!id) return;
     const texto = (n, obj) => { const o = campo(f, obj); return String(campo(f, n) ?? campo(o, "Descricao") ?? "").slice(0, 120); };
-    const novo = { srvId: id, departamento: texto("DepartamentoDescricao", "Departamento"), funcao: texto("FuncaoDescricao", "Funcao"), demissao: dataIso(campo(f, "Demissao")) };
+    const o = campo(f, "Horario"), hid = Number(campo(f, "HorarioId") ?? campo(o, "Id"));
+    const num = campo(f, "HorarioNumero") ?? campo(o, "Numero") ?? hor.find((h) => h.id && h.id === hid)?.numero;
+    const horario = num !== undefined && num !== null && hor.some((h) => h.numero === Number(num)) ? Number(num) : null;
+    const novo = { srvId: id, horario, departamento: texto("DepartamentoDescricao", "Departamento"), funcao: texto("FuncaoDescricao", "Funcao"), demissao: dataIso(campo(f, "Demissao")) };
     const atual = r.get(id);
     if (!atual || (atual.demissao && !novo.demissao)) r.set(id, novo);   // vale o contrato ativo
   });

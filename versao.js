@@ -9,9 +9,14 @@
    uma janela com o que mudou desde a última versão que viu.
    Este arquivo também é lido pelo sw.js (sem DOM), então só declara dados.
 ===================================================================== */
-var ATLAS_VERSAO = '2.17.0';
+var ATLAS_VERSAO = '2.18.0';
 
 var ATLAS_NOVIDADES = [
+  {
+    versao: '2.18.0',
+    data: '22/12/2026',
+    itens: ['Ponto Eletrônico: o assistente da coordenação pode atualizar as batidas e ler o relatório do dia (atrasos, sem batida, retorno do almoço e batidas incompletas), já descontando férias, folgas e afastamentos.']
+  },
   {
     versao: '2.17.0',
     data: '22/12/2026',

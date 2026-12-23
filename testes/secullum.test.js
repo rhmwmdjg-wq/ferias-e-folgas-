@@ -30,7 +30,7 @@ test('vínculo ativo vale mais que o demitido; motivo do afastamento não é gua
   const { vinculos, afastamentos, indice } = await R;
   const f = indice([{ id: 'a', cpf: '01234567890' }]);
   const v = vinculos([{ Cpf: '01234567890', Demissao: '2020-01-01T00:00:00' }, { Cpf: '01234567890', Demissao: null, Departamento: { Descricao: 'APS' } }], f);
-  assert.deepStrictEqual(v, [{ srvId: 'a', departamento: 'APS', funcao: '', demissao: null }]);
+  assert.deepStrictEqual(v, [{ srvId: 'a', horario: null, departamento: 'APS', funcao: '', demissao: null }]);
   const a = afastamentos([{ Cpf: '01234567890', Inicio: '2026-12-01T00:00:00', Fim: '2026-12-05T00:00:00', Motivo: 'sigiloso', JustificativaNome: 'ATEST' }], f);
   assert.ok(!JSON.stringify(a).includes('sigiloso')); assert.strictEqual(a[0].fim, '2026-12-05');
 });
@@ -50,6 +50,20 @@ test('soma do dia: pares, dia incompleto e batida desconsiderada', () => {
 });
 test('a função só consulta o Secullum', () => {
   const t = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/atlas-secullum/index.ts'), 'utf8');
-  assert.strictEqual((t.match(/method: "POST"/g) || []).length, 1); // só o login
+  assert.strictEqual((t.match(/method: "POST"/g) || []).length, 0); // o POST do login fica em entrar.ts
   assert.ok(!/method: "(DELETE|PUT|PATCH)"/.test(t));
+});
+test('horários: semanal é avaliado; escala, noturno e semana incompleta não', async () => {
+  const { horarios, vinculos, indice, hojeBrasilia } = await R;
+  const sem = (x) => [0, 1, 2, 3, 4, 5, 6].map(d => Object.assign({ DiaSemana: d }, d < 5 ? x : {}));
+  const h = horarios([{ Id: 9, Numero: 5, Descricao: 'HORARIO PADRAO', Dias: sem({ Entrada1: '07:00', Saida1: '11:00', Entrada2: '13:00', Saida2: '17:00' }) },
+    { Id: 2, Numero: 3, Descricao: 'DIURNO 12X36 DIAS PARES', Dias: sem({ Entrada1: '07:00', Saida1: '19:00' }) },
+    { Id: 3, Numero: 8, Descricao: 'X', Dias: sem({ Entrada1: '19:00', Saida1: '07:00' }) }, { Id: 4, Numero: 9, Descricao: 'Y', Dias: [] }]);
+  assert.deepStrictEqual(h.map(x => x.escala), [false, true, true, true]);
+  assert.deepStrictEqual(h[0].dias[0], { e1: 420, s1: 660, e2: 780, s2: 1020, livre: false });
+  assert.strictEqual(h[0].dias[6].e1, null);
+  const f = indice([{ id: 'a', cpf: '01234567890' }]);
+  assert.strictEqual(vinculos([{ Cpf: '01234567890', HorarioId: 9 }], f, h)[0].horario, 5);
+  assert.strictEqual(vinculos([{ Cpf: '01234567890', Horario: { Numero: 3 } }], f, h)[0].horario, 3);
+  assert.strictEqual(hojeBrasilia(new Date('2026-12-23T02:30:00Z')), '2026-12-22');
 });
